@@ -28,3 +28,8 @@ crashlytics-build.properties
 *.mobileprovision
 *.ulf
 network-backup-*.txt
+
+# Separate tool (image/text to 3D) - kept locally, not part of the game repo
+MeshForge/
+# Local Claude/editor settings
+.claude/

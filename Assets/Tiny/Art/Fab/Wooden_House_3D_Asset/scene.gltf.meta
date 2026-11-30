@@ -1,0 +1,130 @@
+fileFormatVersion: 2
+guid: 88dd569f19df0d544a7539220c8ace93
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\scene.bin
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\scene.bin
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFench_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageFloor_Rock_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageLamp_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageMetal_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageDoor_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWood_Railling_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRock_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageRoof_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageWindow_Normal.png
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_BaseColor.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_BaseColor.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_ORM.jpeg
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_ORM.jpeg
+  - type: 1
+    originalUri: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_Normal.png
+    assetPath: Assets\Tiny\Art\Fab\Wooden_House_3D_Asset\textures\Wooden_CottageBase_Normal.png
+  reportItems: []

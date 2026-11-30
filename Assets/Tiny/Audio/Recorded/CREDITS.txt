@@ -1,0 +1,19 @@
+Real recordings used in Tiny (all CC0 / public domain - credit optional, given anyway):
+
+dog_bark_rec_1.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Dog Bark.wav
+dog_bark_rec_2.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Dog Bark 1.wav
+dog_bark_rec_3.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Dog Bark 2.wav
+dog_bark_rec_4.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Dog Bark 3.wav
+dog_whimper_rec_1.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Sad Dog.wav
+dog_whimper_rec_2.wav  <-  "Dog sounds" by pauliuw (OpenGameArt) - CC0: Sad Dog 1.wav
+rain_loop_rec_a.wav  <-  "Rain (loopable)" by Ylmir (OpenGameArt) - CC0: 2.ogg
+rain_loop_rec_b.wav  <-  "Rain (loopable)" by Ylmir (OpenGameArt) - CC0: 1.ogg
+rain_loop_rec_c.wav  <-  "Rain (loopable)" by Ylmir (OpenGameArt) - CC0: 3.ogg
+rain_loop_rec_d.wav  <-  "Rain (loopable)" by Ylmir (OpenGameArt) - CC0: 4.ogg
+thunder_rec_close.wav  <-  "Rain + Long Thunder" by WuxiaScrub (OpenGameArt) - CC0: 19-34 s
+thunder_rec_far.wav  <-  "Rain + Long Thunder" by WuxiaScrub (OpenGameArt) - CC0: 22-37 s, low-passed (distant)
+thunder_rec_roll.wav  <-  "Rain + Long Thunder" by WuxiaScrub (OpenGameArt) - CC0: 26-42 s, rolling tail
+cow_moo_rec_1.wav  <-  "Cow Moos #1" by Joseph Sardin (BigSoundBank) - CC0: moo 1
+cow_moo_rec_2.wav  <-  "Cow Moos #1" by Joseph Sardin (BigSoundBank) - CC0: moo 2
+cow_moo_rec_3.wav  <-  "Cow Moos #1" by Joseph Sardin (BigSoundBank) - CC0: moo 3
+cow_moo_rec_4.wav  <-  "Cow Moos #1" by Joseph Sardin (BigSoundBank) - CC0: moo 4

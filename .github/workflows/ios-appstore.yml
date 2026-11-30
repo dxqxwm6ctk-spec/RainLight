@@ -6,8 +6,8 @@ on:
     tags: ["v*"]
 
 env:
-  BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.monsterfarmstudio.monsterfarm' }}
-  APP_NAME: Monster Farm
+  BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.tinystudio.tiny' }}
+  APP_NAME: Tiny
 
 jobs:
   preflight:
