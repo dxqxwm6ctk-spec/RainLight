@@ -7,6 +7,7 @@ namespace Tiny
     public class FollowCamera : MonoBehaviour
     {
         public Vector3 Offset = new Vector3(0f, 0f, 6f);
+        public bool KeepY;                 // ground effects (splashes) stay on the ground
         Transform _cam;
 
         void Start() => _cam = Camera.main ? Camera.main.transform : null;
@@ -19,7 +20,7 @@ namespace Tiny
             var p = transform.position;
             p.x = _cam.position.x + ahead.x;
             p.z = _cam.position.z + ahead.z;
-            p.y = _cam.position.y + Offset.y;
+            if (!KeepY) p.y = _cam.position.y + Offset.y;
             transform.position = p;
         }
     }

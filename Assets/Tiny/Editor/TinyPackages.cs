@@ -102,7 +102,9 @@ namespace Tiny.EditorTools
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null || m.shader == urp) continue;
                 string shaderName = m.shader ? m.shader.name : "";
-                if (!(shaderName.StartsWith("HDRP") || shaderName.Contains("InternalErrorShader") || shaderName == "")) continue;
+                // HDRP packs, and packs made for the old built-in pipeline ("Standard"), both render pink in URP.
+                bool standard = shaderName.StartsWith("Standard");
+                if (!(standard || shaderName.StartsWith("HDRP") || shaderName.Contains("InternalErrorShader") || shaderName == "")) continue;
 
                 var so = new SerializedObject(m);
                 Texture Tex(string prop) => FindTex(so, prop);
@@ -112,7 +114,9 @@ namespace Tiny.EditorTools
                 var baseMap = Tex("_BaseColorMap") ?? Tex("_MainTex");
                 var normal = Tex("_NormalMap") ?? Tex("_BumpMap");
                 var baseColor = Col("_BaseColor") ?? Col("_Color") ?? Color.white;
-                float smooth = Flt("_Smoothness") ?? 0.4f;
+                float smooth = Flt("_Smoothness") ?? Flt("_GlossMapScale") ?? Flt("_Glossiness") ?? 0.4f;
+                var metalMap = standard ? Tex("_MetallicGlossMap") : null;
+                float metal = Flt("_Metallic") ?? 0f;
                 bool transparent = (Flt("_SurfaceType") ?? 0f) > 0.5f;
 
                 m.shader = urp;
@@ -120,6 +124,11 @@ namespace Tiny.EditorTools
                 m.SetColor("_BaseColor", baseColor);
                 if (normal) { m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); }
                 m.SetFloat("_Smoothness", Mathf.Clamp01(smooth * 0.8f));
+                if (standard)
+                {
+                    m.SetFloat("_Metallic", metal);
+                    if (metalMap) { m.SetTexture("_MetallicGlossMap", metalMap); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
+                }
                 if (transparent)
                 {
                     m.SetFloat("_Surface", 1f);
@@ -129,7 +138,7 @@ namespace Tiny.EditorTools
                 EditorUtility.SetDirty(m);
                 n++;
             }
-            Debug.Log($"[Tiny] converted {n} HDRP materials to URP Lit");
+            Debug.Log($"[Tiny] converted {n} HDRP/Standard materials to URP Lit");
         }
 
         static Texture FindTex(SerializedObject so, string name)

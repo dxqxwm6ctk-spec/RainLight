@@ -6,8 +6,8 @@ on:
     tags: ["v*"]
 
 env:
-  BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.tinystudio.tiny' }}
-  APP_NAME: Tiny
+  BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.alhasanstudio.rainlight' }}
+  APP_NAME: Rainlight
 
 jobs:
   preflight:

@@ -37,6 +37,9 @@ namespace Tiny
 
         IEnumerator Die(Light light, Renderer glow)
         {
+            // A flickering lamp sets its own brightness every frame - stop that, or it never dies.
+            var flicker = light ? light.GetComponent<LightFlicker>() : null;
+            if (flicker) flicker.enabled = false;
             float full = light ? light.intensity : 0f;
             var lit = glow ? glow.sharedMaterial : null;
             for (int k = 0; k < Random.Range(2, 5); k++)
@@ -47,6 +50,7 @@ namespace Tiny
                 yield return new WaitForSeconds(Random.Range(0.03f, 0.09f));
             }
             Set(light, glow, 0f, Dark);
+            if (light) light.enabled = false;
         }
 
         static void Set(Light l, Renderer r, float intensity, Material m)

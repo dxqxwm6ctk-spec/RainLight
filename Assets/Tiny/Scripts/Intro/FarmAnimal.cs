@@ -46,6 +46,7 @@ namespace Tiny
         public float MaxLean = 9f;
         public float StopDistance = 2.5f;        // ease to a halt over this distance (if not hiding)
         public bool HideAtEnd;                   // e.g. vanishes inside the barn
+        public Light Torch;                      // the farmer's flashlight: clicks on as he sets off
 
         public enum Phase { Calm, Startle, Run, Done }
         public Phase Current { get; private set; } = Phase.Calm;
@@ -67,6 +68,7 @@ namespace Tiny
             _sceneStart = Time.time;
             _restRot = transform.rotation;
             _yaw = _restRot;
+            if (Torch) Torch.enabled = false;
         }
 
         AudioSource NewVoice(float spatial, float min, float max)
@@ -96,7 +98,9 @@ namespace Tiny
         // ---------- before the strike ----------
         void UpdateCalm()
         {
-            float since = Time.time - _sceneStart;
+            // Counted from the start of the intro itself (not the scene), so nothing happens
+            // while the title screen is up.
+            float since = IntroDirector.CurrentTime;
             while (UneasyCries != null && UneasyTimes != null && _uneasy < UneasyCries.Length
                    && _uneasy < UneasyTimes.Length && since >= UneasyTimes[_uneasy])
             {
@@ -166,6 +170,7 @@ namespace Tiny
                 _speed = 0.5f;
                 _travelled = Project(transform.position);
                 Play(RunState, Blend);
+                if (Torch) Torch.enabled = true;
             }
         }
 

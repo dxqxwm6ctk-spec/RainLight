@@ -28,6 +28,8 @@ namespace Tiny
 
         public static int Strikes;           // for automated tests
         public static int Bolts;
+        public static bool Hold;             // the title screen runs its own strikes; pause the random ones
+        public static float FlashLevel;      // 0..1, how lit the sky is right now (the title screen reads it)
 
         int _lastExtra = -1;
         float _baseIntensity;
@@ -46,6 +48,7 @@ namespace Tiny
             yield return new WaitForSeconds(2.5f);
             while (true)
             {
+                while (Hold) yield return null;
                 float strength = Random.Range(0.25f, 0.7f);
                 float delay = Random.Range(0.8f, 3f);
                 Flash(strength, delay);
@@ -82,6 +85,16 @@ namespace Tiny
             Bolts++;
         }
 
+        // A strike chosen by the title screen: flash, a bolt down to groundPoint, thunder after a delay.
+        public void TitleStrike(Vector3 groundPoint, float strength, float thunderDelay)
+        {
+            Flash(strength, thunderDelay);
+            if (!BoltCore) return;
+            var top = groundPoint + new Vector3(Random.Range(-20f, 20f), Random.Range(60f, 90f), Random.Range(-8f, 8f));
+            LightningBolt.Spawn(transform, BoltCore, BoltHalo, top, groundPoint, BoltWidth * Mathf.Lerp(4f, 1.5f, strength));
+            Bolts++;
+        }
+
         void Flash(float strength, float thunderDelay)
         {
             if (_flash != null) StopCoroutine(_flash);
@@ -91,6 +104,7 @@ namespace Tiny
         IEnumerator FlashRoutine(float strength, float thunderDelay)
         {
             Strikes++;
+            StartCoroutine(ThunderAfter(strength, thunderDelay));
             int pulses = Random.Range(2, 4);
             for (int i = 0; i < pulses; i++)
             {
@@ -107,7 +121,11 @@ namespace Tiny
                 yield return null;
             }
             Set(0f);
-            yield return new WaitForSeconds(Mathf.Max(0f, thunderDelay - 0.5f));
+        }
+
+        IEnumerator ThunderAfter(float strength, float thunderDelay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(0f, thunderDelay));
             // The close strike gets the close take; distant flashes cycle through the other takes,
             // never the same one twice in a row.
             var clip = Thunder;
@@ -125,6 +143,7 @@ namespace Tiny
 
         void Set(float k)
         {
+            FlashLevel = k;
             Sky.intensity = Mathf.Lerp(_baseIntensity, FlashIntensity, k);
             RenderSettings.ambientLight = Color.Lerp(_baseAmbient, FlashAmbient, k);
         }

@@ -288,13 +288,21 @@ namespace Tiny.EditorTools
                 throw new System.Exception($"Could not save {ScenePath}");
             AssetDatabase.Refresh();
 
-            // Make the level the game's first scene (what CI builds and the device launches).
-            var others = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && System.IO.File.Exists(s.path));
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(others).ToArray();
+            SetSceneOrder();
             Debug.Log($"[Tiny] Test level built: {ScenePath}");
         }
 
         // ================= helpers =================
+
+        // The game's scene order, whichever scene was just rebuilt: the farm intro first (what
+        // CI builds and the device launches), then the storm, then the shed.
+        internal static void SetSceneOrder()
+        {
+            string[] story = { "Assets/Tiny/Scenes/TinyFarmIntro.unity", "Assets/Tiny/Scenes/TinyStorm.unity", "Assets/Tiny/Scenes/TinyTestLevel.unity" };
+            var list = story.Where(System.IO.File.Exists).Select(p => new EditorBuildSettingsScene(p, true)).ToList();
+            list.AddRange(EditorBuildSettings.scenes.Where(s => !story.Contains(s.path) && System.IO.File.Exists(s.path)));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
 
         internal static Tiny.TinyPlayer BuildPlayer(Vector3 pos)
         {
@@ -692,6 +700,63 @@ namespace Tiny.EditorTools
             pm.frictionCombine = PhysicsMaterialCombine.Minimum;
             EditorUtility.SetDirty(pm);
             return pm;
+        }
+
+        // ---------- wet ground from the "Rain drops circles" pack (VRA, Fab): raindrop ripples ----------
+        const string RainDir = "Assets/Tiny/Art/Rain";
+
+        static Texture2D RainTexture(string file, bool normal)
+        {
+            string path = $"{RainDir}/{file}";
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti)
+            {
+                bool dirty = false;
+                if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; dirty = true; }
+                if (!normal && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; dirty = true; }
+                if (ti.wrapMode != TextureWrapMode.Repeat) { ti.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+                if (dirty) ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        // A thin wet film with raindrop ripples over a ground surface (shimmers in play).
+        internal static GameObject BuildWetRipples(string name, Transform parent, Vector3 center, Vector2 size, float tiles)
+        {
+            var n = RainTexture("rain_ripples_normal.jpg", true);
+            if (n == null) return null;
+            string path = $"{MatDir}/WetRipples_{name}.mat";   // one per surface: each has its own tiling
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent - 50;
+            m.SetColor("_BaseColor", new Color(0.05f, 0.06f, 0.08f, 0.35f));
+            m.SetFloat("_Smoothness", 0.93f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetTexture("_BumpMap", n);
+            m.SetFloat("_BumpScale", 0.9f);
+            m.EnableKeyword("_NORMALMAP");
+            m.SetTextureScale("_BaseMap", new Vector2(tiles * size.x / Mathf.Max(size.y, 0.01f), tiles));
+            EditorUtility.SetDirty(m);
+
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = name;
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(parent);
+            q.transform.SetPositionAndRotation(center, Quaternion.Euler(90f, 0f, 0f));
+            q.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            q.AddComponent<Tiny.RippleShimmer>();
+            return q;
         }
 
         internal static Material Mat(string name, Color color, float smoothness, Color? emission = null)

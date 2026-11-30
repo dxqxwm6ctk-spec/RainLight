@@ -8,15 +8,18 @@ using L = Tiny.EditorTools.TinyLevelBuilder;
 namespace Tiny.EditorTools
 {
     /// <summary>
-    /// Builds the opening level, "The Storm": a tiny creature lost in a night-time garden in
-    /// a downpour. To it the grass is a forest. It crosses a puddle on sinking leaves, times
-    /// a run past a gushing gutter, pushes a rubber duck to climb a garden bed, and - as
-    /// lightning reveals the shed - slips under its door into the shed level.
+    /// Builds the opening level, "The Storm": straight on from the intro - the little one in
+    /// the farmyard grass in a downpour, where to it a tin can is a boulder and a sandbag a
+    /// hill. The yard is flooding: water creeps in from behind and keeps coming, so it has to
+    /// keep moving. Ahead, a strip of warm light shows under the farmer's shed, which stands on
+    /// bricks above the water. It climbs over the farm's clutter (a rusty can, firewood, a
+    /// plastic bottle, a sandbag, a flower pot - real scanned props), crosses a puddle on
+    /// floating leaves, and crawls in under the shed into the shed level.
     /// Menu: Tiny/Build Storm Level.
     ///
-    /// Layout (x = progress; ground y = 0; 1 unit ≈ 10 cm):
-    ///   0 start · 7 rock hop · 15-24 puddle (3 leaves) · 29.5 gutter · 35.5 duck → 40-50 raised bed
-    ///   · 51 lightning · 56 shed wall, gap under the door · 57.8 → shed level
+    /// Layout (x = progress; ground y = 0; 1 unit = 10 cm):
+    ///   0 start · 5 can · 10 firewood · 15-24 puddle (3 leaves) · 28.5 bottle → 29-35 sandbag
+    ///   · 38 can to push → 43 flower pot · 51 lightning · 56 shed on bricks, crawl under · 57.8 → shed level
     /// </summary>
     public static class TinyStormBuilder
     {
@@ -24,11 +27,14 @@ namespace Tiny.EditorTools
         const string ShedScene = "Assets/Tiny/Scenes/TinyTestLevel.unity";
 
         const float PuddleX0 = 15f, PuddleX1 = 24f, WaterY = -0.35f;
-        const float GutterX = 29.5f;
-        const float BedX0 = 40f, BedX1 = 50f, BedTop = 2f;
+        const float CanX = 5f, LogX = 10f;
+        const float BottleX = 28.5f, SandbagX0 = 29f, SandbagX1 = 35f, SandbagTop = 1.6f;
+        const float PushCanX = 38f, PotX = 44.2f, PotTop = 2.3f;
         const float ShedX = 56f, DoorGap = 1.25f;
+        const float ShedYaw = 0f;          // turns the Fab shed so its long side faces the camera
+        const string Apoc = "Assets/PlaygroundApocalypse/Prefabs/";
 
-        static Material _mud, _water, _leaf, _vein, _brick, _stream, _rain, _splash, _shedWood, _silhouette, _grass, _gapGlow;
+        static Material _mud, _water, _leaf, _vein, _brick, _rain, _splash, _shedWood, _silhouette, _gapGlow, _flood;
 
         [MenuItem("Tiny/Build Storm Level")]
         public static void BuildMenu()
@@ -60,6 +66,7 @@ namespace Tiny.EditorTools
         public static void Build()
         {
             AssetDatabase.Refresh();
+            TinyPackages.ConvertHdrpMaterials(new[] { "Assets/PlaygroundApocalypse" }.Where(AssetDatabase.IsValidFolder).ToArray());
             L.CreateMaterials();
             CreateMaterials();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -71,7 +78,7 @@ namespace Tiny.EditorTools
             // ---------- storm atmosphere ----------
             var night = new Color(0.025f, 0.03f, 0.045f);
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.045f, 0.055f, 0.075f);
+            RenderSettings.ambientLight = new Color(0.085f, 0.1f, 0.13f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.03f;
@@ -79,60 +86,59 @@ namespace Tiny.EditorTools
             // No skybox: without this, wet surfaces reflect Unity's default bright sky and look grey.
             RenderSettings.reflectionIntensity = 0.12f;
 
-            var sky = L.NewLight("StormSky", LightType.Directional, env, new Color(0.6f, 0.7f, 1f), 0.18f);
+            var sky = L.NewLight("StormSky", LightType.Directional, env, new Color(0.6f, 0.7f, 1f), 0.32f);
             sky.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             sky.shadows = LightShadows.Soft;
 
-            // ---------- ground, puddle, raised bed ----------
-            L.Block("Ground_A", env, new Vector3(-9f, -1f, -14f), new Vector3(PuddleX0, 0f, 7f), _mud);
-            L.Block("Ground_B", env, new Vector3(PuddleX1, -1f, -14f), new Vector3(ShedX + 20f, 0f, 7f), _mud);
+            // ---------- ground and the puddle ----------
+            L.Block("Ground_A", env, new Vector3(-40f, -1f, -14f), new Vector3(PuddleX0, 0f, 7f), _mud);
+            L.Block("Ground_B", env, new Vector3(PuddleX1, -1f, -14f), new Vector3(ShedX + 30f, 0f, 7f), _mud);
             L.Block("PuddleBed", env, new Vector3(PuddleX0, -3f, -14f), new Vector3(PuddleX1, -2f, 7f), _mud);
             var water = L.Part(PrimitiveType.Cube, "PuddleWater", env, new Vector3((PuddleX0 + PuddleX1) / 2f, WaterY - 0.01f, -3.5f),
                                new Vector3(PuddleX1 - PuddleX0, 0.02f, 21f), _water);
             water.isStatic = true;
-            L.Block("BackHedge", env, new Vector3(-12f, -1f, 9f), new Vector3(ShedX + 30f, 30f, 10f), _silhouette);
-            L.Block("StartWall", env, new Vector3(-10f, 0f, -14f), new Vector3(-9f, 14f, 7f), _silhouette);
-            L.Block("RaisedBed", env, new Vector3(BedX0, 0f, -3f), new Vector3(BedX1, BedTop, 3f), _brick);
+            L.BuildWetRipples("PuddleRipples", env, new Vector3((PuddleX0 + PuddleX1) / 2f, WaterY + 0.005f, -3.5f), new Vector2(PuddleX1 - PuddleX0, 21f), 3f);
+            L.Block("BackHedge", env, new Vector3(-40f, -1f, 12f), new Vector3(ShedX + 40f, 30f, 13f), _silhouette);
 
-            // ---------- the shed ahead ----------
-            L.Block("ShedWall", env, new Vector3(ShedX, DoorGap, -3f), new Vector3(ShedX + 1f, 20f, 9f), _shedWood);
-            // The body sits above the gap height too, so you can crawl in under the whole door.
-            L.Block("ShedBody", env, new Vector3(ShedX + 1f, DoorGap, -3f), new Vector3(ShedX + 22f, 20f, 9f), _shedWood);
-            var roof = L.Block("ShedRoof", env, new Vector3(ShedX - 1f, 19f, -4f), new Vector3(ShedX + 23f, 21f, 10f), _silhouette);
-            roof.transform.rotation = Quaternion.Euler(0f, 0f, -6f);
-            L.Part(PrimitiveType.Cube, "DoorGapGlow", env, new Vector3(ShedX + 0.5f, DoorGap * 0.5f, 0f),
-                             new Vector3(0.9f, DoorGap, 2.4f), _gapGlow);
-            var inside = L.NewLight("InsideBulb", LightType.Point, env, new Color(1f, 0.8f, 0.5f), 14f);
-            inside.transform.position = new Vector3(ShedX - 0.4f, 0.7f, 0f);
-            inside.range = 5f;
-            inside.gameObject.AddComponent<Tiny.LightFlicker>();   // the same dying bulb you'll meet inside
+            // ---------- the farmer's shed, on bricks, light spilling out underneath ----------
+            BuildShed(env);
 
-            // ---------- puddle: three floating leaves ----------
+            // ---------- the way there: farm clutter at tiny scale ----------
+            // A rusty can lying across the path: the first thing to hop.
+            var can = L.Decor("can_rusted", props, new Vector3(CanX, 0f, 0f), 0.7f, 0f, alignLongestTo: 2, maxLength: 1.4f);
+            L.AddBoundsCollider(can, 0.7f);
+            // A split log of firewood.
+            var log = Prop("SM_FireWood_a", props, new Vector3(LogX, 0f, 0f), 1.0f, 0f, alignLongestTo: 2, maxLength: 4f);
+            L.AddBoundsCollider(log, 1.0f);
+
             float[] leafX = { 16.6f, 19.4f, 22.2f };
             foreach (var x in leafX) BuildLeaf(props, x);
 
-            // ---------- rock hop ----------
-            var rock = L.Decor("moon_rock_02", props, new Vector3(7f, 0f, 0f), 1.0f, 30f, alignLongestTo: 0, maxLength: 1.6f);
-            L.AddBoundsCollider(rock, 1.0f);
+            // A plastic bottle is the step up onto a sandbag (too tall to jump from the ground).
+            var bottle = Prop("SM_BottlePlastic_SM_PlasticBottle_a", props, new Vector3(BottleX, 0f, 0f), 0.9f, 0f, alignLongestTo: 2, maxLength: 3.2f);
+            L.AddBoundsCollider(bottle, 0.9f);
+            var bag = Prop("SM_Sendbag_Sandbag_01", props, new Vector3((SandbagX0 + SandbagX1) / 2f, 0f, 0.3f), SandbagTop, 0f, alignLongestTo: 0, maxLength: SandbagX1 - SandbagX0);
+            L.AddBoundsCollider(bag, SandbagTop);
 
-            // ---------- the gutter ----------
-            BuildGutter(env, props);
+            // A can to shove up against the flower pot, then climb: can → pot rim → down the far side.
+            var pushCan = new GameObject("Can_Pushable");
+            pushCan.transform.SetParent(props);
+            pushCan.transform.position = new Vector3(PushCanX, 0f, 0f);
+            pushCan.AddComponent<Rigidbody>().isKinematic = true;
+            var pcCol = pushCan.AddComponent<BoxCollider>();
+            pcCol.center = new Vector3(0f, 0.575f, 0f);
+            pcCol.size = new Vector3(0.8f, 1.15f, 0.9f);
+            pushCan.AddComponent<Tiny.Pushable>();
+            pushCan.AddComponent<Tiny.Resettable>().KeepAfterCheckpointX = PotX;
+            L.FitVisual("can_rusted", pushCan.transform, new Bounds(new Vector3(PushCanX, 0.575f, 0f), new Vector3(0.85f, 1.15f, 0.85f)), true, 1, L._rust);
+            var pot = Prop("SM_Pots_b", props, new Vector3(PotX, 0f, 0f), PotTop, 0f);
+            L.AddBoundsCollider(pot, PotTop);
 
-            // ---------- the duck and the raised bed ----------
-            var duck = new GameObject("RubberDuck_Pushable");
-            duck.transform.SetParent(props);
-            duck.transform.position = new Vector3(35.5f, 0f, 0f);
-            duck.AddComponent<Rigidbody>().isKinematic = true;
-            var duckCol = duck.AddComponent<BoxCollider>();
-            duckCol.center = new Vector3(0f, 0.5f, 0f);
-            duckCol.size = new Vector3(1f, 1f, 1f);
-            duck.AddComponent<Tiny.Pushable>();
-            duck.AddComponent<Tiny.Resettable>().KeepAfterCheckpointX = BedX0 + 0.5f;
-            var dv = L.FitVisual("rubber_duck_toy", duck.transform, new Bounds(new Vector3(35.5f, 0.55f, 0f), new Vector3(1.2f, 1.1f, 1.2f)), true, -1, L._rust);
-            if (dv) dv.transform.RotateAround(duck.transform.position, Vector3.up, -90f);   // face the way you push
+            // ---------- the yard around it: giants in the dark ----------
+            Yard(props);
 
-            // ---------- the "forest": real plants at giant scale + grass blades ----------
-            Forest(props);
+            // ---------- the flood creeping in from behind ----------
+            BuildFlood(fx);
 
             // ---------- player, camera ----------
             var player = L.BuildPlayer(new Vector3(0f, 0.05f, 0f));
@@ -169,19 +175,19 @@ namespace Tiny.EditorTools
             spawn.SetParent(logic);
             spawn.position = player.transform.position;
             L.Zone("Checkpoint_Puddle", logic, Tiny.ZoneKind.Checkpoint, new Vector3(13f, 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(13f, 0.05f, 0f));
-            L.Zone("Checkpoint_Gutter", logic, Tiny.ZoneKind.Checkpoint, new Vector3(25.5f, 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(25.5f, 0.05f, 0f));
-            L.Zone("Checkpoint_Duck", logic, Tiny.ZoneKind.Checkpoint, new Vector3(32.5f, 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(32.5f, 0.05f, 0f));
-            L.Zone("Checkpoint_Bed", logic, Tiny.ZoneKind.Checkpoint, new Vector3(41.5f, BedTop + 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(41.5f, BedTop + 0.05f, 0f));
+            L.Zone("Checkpoint_Bottle", logic, Tiny.ZoneKind.Checkpoint, new Vector3(25.5f, 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(25.5f, 0.05f, 0f));
+            L.Zone("Checkpoint_Can", logic, Tiny.ZoneKind.Checkpoint, new Vector3(36.5f, 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(36.5f, 0.05f, 0f));
+            L.Zone("Checkpoint_Pot", logic, Tiny.ZoneKind.Checkpoint, new Vector3(PotX, PotTop + 1f, 0f), new Vector3(1.5f, 2f, 2f), new Vector3(PotX, PotTop + 0.05f, 0f));
             L.Zone("Kill_Puddle", logic, Tiny.ZoneKind.Kill, new Vector3((PuddleX0 + PuddleX1) / 2f, -1.2f, 0f),
                    new Vector3(PuddleX1 - PuddleX0, 0.9f, 6f)).Water = true;
-            L.Zone("Kill_Void", logic, Tiny.ZoneKind.Kill, new Vector3(25f, -12f, 0f), new Vector3(140f, 2f, 20f));
+            L.Zone("Kill_Void", logic, Tiny.ZoneKind.Kill, new Vector3(25f, -12f, 0f), new Vector3(160f, 2f, 20f));
             var strike = new GameObject("Strike_RevealShed");
             strike.transform.SetParent(logic);
             strike.transform.position = new Vector3(51.5f, 1f, 0f);
             var sc = strike.AddComponent<BoxCollider>();
             sc.isTrigger = true; sc.size = new Vector3(1f, 3f, 3f);
             strike.AddComponent<Tiny.StrikeTrigger>();
-            L.Zone("End_UnderTheDoor", logic, Tiny.ZoneKind.End, new Vector3(ShedX + 1.8f, 0.6f, 0f), new Vector3(1.2f, 1.2f, 3f));
+            L.Zone("End_UnderTheShed", logic, Tiny.ZoneKind.End, new Vector3(ShedX + 1.8f, 0.6f, 0f), new Vector3(1.2f, 1.2f, 3f));
 
             // ---------- sound + game ----------
             var (fade, endText) = L.BuildUi();
@@ -206,11 +212,7 @@ namespace Tiny.EditorTools
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new System.Exception($"Could not save {ScenePath}");
             AssetDatabase.Refresh();
 
-            // Storm first, then the shed.
-            var rest = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && s.path != ShedScene && System.IO.File.Exists(s.path));
-            var list = new[] { new EditorBuildSettingsScene(ScenePath, true) }.ToList();
-            if (System.IO.File.Exists(ShedScene)) list.Add(new EditorBuildSettingsScene(ShedScene, true));
-            EditorBuildSettings.scenes = list.Concat(rest).ToArray();
+            L.SetSceneOrder();   // intro, storm, shed
             Debug.Log($"[Tiny] Storm level built: {ScenePath}");
         }
 
@@ -232,61 +234,104 @@ namespace Tiny.EditorTools
             leaf.AddComponent<Tiny.Resettable>();
         }
 
-        static void BuildGutter(Transform env, Transform props)
+        // An Apocalypse-pack prop, fitted to a height and stood at bottomCenter.
+        static GameObject Prop(string name, Transform parent, Vector3 bottomCenter, float height, float yaw, int alignLongestTo = -1, float maxLength = 0f)
         {
-            // Downspout coming down from the roof edge, gushing in bursts.
-            var pipe = L.Part(PrimitiveType.Cylinder, "Downspout", env, new Vector3(GutterX, 11.5f, 0.6f), new Vector3(1.1f, 5f, 1.1f), L._wall);
-            var elbow = L.Part(PrimitiveType.Cylinder, "Elbow", env, new Vector3(GutterX, 6.4f, 0.3f), new Vector3(1.1f, 0.6f, 1.1f), L._wall);
-            elbow.transform.rotation = Quaternion.Euler(-30f, 0f, 0f);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Apoc}{name}.prefab");
+            var size = maxLength > 0f ? new Vector3(maxLength, height, maxLength) : new Vector3(height * 3f, height, height * 3f);
+            var holder = new GameObject(name);
+            holder.transform.SetParent(parent);
+            holder.transform.position = bottomCenter;
+            var v = L.FitPrefab(prefab, name, holder.transform, new Bounds(bottomCenter + Vector3.up * height / 2f, size), true, alignLongestTo, L._block);
+            if (v != null) v.transform.RotateAround(bottomCenter, Vector3.up, yaw);
+            return holder;
+        }
 
-            var hz = new GameObject("GutterStream");
-            hz.transform.SetParent(props);
-            hz.transform.position = new Vector3(GutterX, 3f, 0f);
-            var trig = hz.AddComponent<BoxCollider>();
-            trig.isTrigger = true; trig.size = new Vector3(1.2f, 6f, 2f);
+        static void BuildShed(Transform env)
+        {
+            var glb = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Tiny/Art/Fab/Simple_Old_Shed/simple_old_shed.glb");
+            var holder = new GameObject("Shed");
+            holder.transform.SetParent(env);
+            // A real garden shed: 2.2 m tall = 22 units. Fitted, turned, then moved so its front
+            // edge is at ShedX, its floor DoorGap above the ground and the path runs under it.
+            var v = L.FitPrefab(glb, "Shed", holder.transform, new Bounds(new Vector3(0f, 11f, 0f), new Vector3(60f, 22f, 60f)), true, -1, _shedWood);
+            v.transform.RotateAround(Vector3.zero, Vector3.up, ShedYaw);
+            var b = L.WorldBounds(holder);
+            holder.transform.position += new Vector3(ShedX - b.min.x, DoorGap - b.min.y, -2f - b.min.z);
+            L.AddBoundsCollider(holder, 30f);
+            b = L.WorldBounds(holder);
+            Debug.Log($"[Tiny] shed: size {b.size}, from x {b.min.x:0.0} to {b.max.x:0.0}, z {b.min.z:0.0}..{b.max.z:0.0}");
 
-            var stream = L.Part(PrimitiveType.Cylinder, "Stream", hz.transform, Vector3.zero, new Vector3(1.0f, 3f, 1.0f), _stream);
-            var drip = L.Part(PrimitiveType.Cylinder, "Drip", hz.transform, Vector3.zero, new Vector3(0.12f, 3f, 0.12f), _stream);
+            // Brick piers it stands on (not on the path itself).
+            foreach (var px in new[] { b.min.x + 2.5f, b.max.x - 1.5f })
+                foreach (var pz in new[] { b.min.z + 0.6f, b.max.z - 1.2f })
+                {
+                    if (Mathf.Abs(pz) < 1.2f) continue;
+                    L.Block("BrickPier", env, new Vector3(px - 1f, 0f, pz - 0.6f), new Vector3(px + 1f, DoorGap, pz + 0.6f), _brick);
+                }
+            // Warm light from inside, spilling out through the gap under the floor.
+            // A second, deeper light under the floor: the gap reads as lit from inside.
+            var deep = L.NewLight("UnderFloorLight", LightType.Point, env, new Color(1f, 0.78f, 0.45f), 8f);
+            deep.transform.position = new Vector3(ShedX + 5f, 0.5f, 1.5f);
+            deep.range = 7f;
+            var inside = L.NewLight("InsideBulb", LightType.Point, env, new Color(1f, 0.8f, 0.5f), 14f);
+            inside.transform.position = new Vector3(ShedX + 0.4f, 0.6f, 0f);
+            inside.range = 6f;
+            inside.gameObject.AddComponent<Tiny.LightFlicker>();   // the same dying bulb you'll meet inside
+        }
 
-            var splash = Particles("GutterSplash", hz.transform, new Vector3(0f, -2.95f, 0f), Quaternion.Euler(-90f, 0f, 0f));
-            var m = splash.main;
-            m.startLifetime = 0.5f; m.startSpeed = new ParticleSystem.MinMaxCurve(2f, 5f);
-            m.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f); m.gravityModifier = 1.6f; m.maxParticles = 400;
-            m.startColor = new Color(0.75f, 0.82f, 0.95f, 0.75f);
-            var em = splash.emission; em.rateOverTime = 160f;
-            var sh = splash.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 55f; sh.radius = 0.4f;
+        static void BuildFlood(Transform fx)
+        {
+            var root = new GameObject("Flood");
+            root.transform.SetParent(fx);
+            var sheet = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sheet.name = "FloodWater";
+            Object.DestroyImmediate(sheet.GetComponent<Collider>());
+            sheet.transform.SetParent(root.transform);
+            sheet.transform.position = new Vector3(-25f, -1f, 1f);
+            sheet.transform.localScale = new Vector3(30f, 3f, 16f);
+            sheet.GetComponent<Renderer>().sharedMaterial = _flood;
 
-            var pour = hz.AddComponent<AudioSource>();
-            pour.clip = L.Clip("pour_loop");
-            pour.loop = true; pour.playOnAwake = true; pour.volume = 0.8f;
-            pour.spatialBlend = 1f; pour.rolloffMode = AudioRolloffMode.Linear; pour.minDistance = 3f; pour.maxDistance = 18f;
+            var foam = Particles("FloodFoam", root.transform, new Vector3(-10f, 0.2f, 0f), Quaternion.Euler(-80f, 0f, 0f));
+            var m = foam.main;
+            m.prewarm = false;
+            m.startLifetime = 0.45f; m.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.08f); m.gravityModifier = 1.2f; m.maxParticles = 500;
+            m.startColor = new Color(0.78f, 0.84f, 0.95f, 0.55f);
+            var em = foam.emission; em.rateOverTime = 160f;
+            var sh = foam.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.4f, 10f, 0.05f);
+            foam.GetComponent<ParticleSystemRenderer>().sharedMaterial = _splash;
 
-            var ph = hz.AddComponent<Tiny.PulsingHazard>();
-            ph.Stream = stream.transform;
-            ph.Drip = drip.transform;
-            ph.Splash = splash;
-            ph.Pour = pour;
+            var flood = root.AddComponent<Tiny.FloodFront>();
+            flood.Water = sheet.transform;
+            flood.Foam = foam;
+            flood.MaxX = ShedX - 2f;
+            root.AddComponent<Tiny.Resettable>();
         }
 
         static void BuildRain(Transform fx, float camX)
         {
-            var rain = Particles("Rain", fx, new Vector3(camX, 16f, 1.5f), Quaternion.Euler(90f, 0f, 0f));
+            // From just in front of the path to well behind it - never right at the lens, where
+            // drops balloon into thick white bars.
+            var rain = Particles("Rain", fx, new Vector3(camX, 16f, 5f), Quaternion.Euler(90f, 0f, 0f));
             var m = rain.main;
-            m.startLifetime = 1.1f; m.startSpeed = 24f; m.startSize = 0.035f; m.maxParticles = 4000;
-            m.startColor = new Color(0.7f, 0.76f, 0.9f, 0.26f);
+            m.startLifetime = 1.1f; m.startSpeed = new ParticleSystem.MinMaxCurve(19f, 27f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.016f); m.maxParticles = 5000;
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.76f, 0.9f, 0.1f), new Color(0.75f, 0.8f, 0.92f, 0.22f));
             var em = rain.emission; em.rateOverTime = 2200f;
-            var sh = rain.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(44f, 16f, 0.1f);
+            var sh = rain.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(44f, 12f, 0.1f);
             var vel = rain.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(-3.5f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0f);
             var r = rain.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1f;
+            r.maxParticleSize = 0.004f;
             rain.gameObject.AddComponent<Tiny.FollowCameraX>();
 
             var splashes = Particles("GroundSplashes", fx, new Vector3(camX, 0.03f, 0f), Quaternion.Euler(-90f, 0f, 0f));
             var sm = splashes.main;
             sm.startLifetime = 0.28f; sm.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3f);
-            sm.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.045f); sm.gravityModifier = 1.4f; sm.maxParticles = 800;
-            sm.startColor = new Color(0.75f, 0.8f, 0.92f, 0.45f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f); sm.gravityModifier = 1.4f; sm.maxParticles = 800;
+            sm.startColor = new Color(0.75f, 0.8f, 0.92f, 0.3f);
             var sem = splashes.emission; sem.rateOverTime = 340f;
             var ssh = splashes.shape; ssh.shapeType = ParticleSystemShapeType.Box; ssh.scale = new Vector3(40f, 8f, 0.01f);
             var sr = splashes.GetComponent<ParticleSystemRenderer>();
@@ -308,65 +353,87 @@ namespace Tiny.EditorTools
             return ps;
         }
 
-        static void Forest(Transform props)
+        static void Yard(Transform props)
         {
             var rng = new System.Random(11);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
-            // Background giants (z > 1.5): ferns, flowers like trees, shrubs, rocks, fallen twigs.
+            // The farm's clutter, huge in the dark behind the path.
+            Prop("SM_WheelBarrow", props, new Vector3(31f, 0f, 6.5f), 6f, 160f);
+            Prop("SM_Shovel", props, new Vector3(41f, 0f, 3.2f), 11f, 15f, alignLongestTo: 1);
+            Prop("SM_TrashBag", props, new Vector3(-3f, 0f, 4f), 5.5f, 40f);
+            Prop("SM_CratesBottle", props, new Vector3(49f, 0f, 4.5f), 3f, -20f);
+            Prop("SM_Sendbag_Sandbag_02", props, new Vector3(19.5f, 0f, 6f), 1.6f, 70f);
+            Prop("SM_TinCans", props, new Vector3(13f, 0f, 2.8f), 1.2f, 30f);
+            Prop("SM_Bottle", props, new Vector3(36f, 0f, 2.6f), 0.8f, 75f, alignLongestTo: 0, maxLength: 3f);
+            Prop("SM_FireWood_b", props, new Vector3(7.5f, 0f, 3.4f), 1f, 50f, alignLongestTo: 0, maxLength: 4f);
+            Prop("SM_FireWood_c", props, new Vector3(8.6f, 1f, 3.6f), 1f, 20f, alignLongestTo: 0, maxLength: 4f);
+
+            // Plants as trees, rocks as boulders (Poly Haven scans), back from the path.
             (string id, float h)[] back =
             {
-                ("fern_02", 9f), ("flower_empodium", 11f), ("shrub_03", 7f), ("weed_plant_02", 6f), ("fern_02", 12f),
-                ("shrub_sorrel_01", 4f), ("rock_09", 5f), ("flower_empodium", 8f), ("fern_02", 10f), ("weed_plant_02", 8f),
-                ("shrub_03", 9f), ("dry_branches_medium_01", 3f), ("shrub_sorrel_01", 5f), ("fern_02", 8f),
+                ("fern_02", 9f), ("weed_plant_02", 6f), ("shrub_03", 7f), ("fern_02", 12f), ("rock_09", 4f),
+                ("shrub_sorrel_01", 4f), ("weed_plant_02", 8f), ("fern_02", 10f), ("dry_branches_medium_01", 3f), ("shrub_03", 9f),
             };
             for (int i = 0; i < back.Length; i++)
             {
-                float x = -4f + i * 3.9f + R(-1f, 1f);
-                if (x > BedX0 - 2f && x < BedX1 + 1f) continue;   // keep the raised bed readable
-                float z = R(2.5f, 5.5f);
-                // Cap the footprint so a big plant never spills forward into the path (z < 1).
+                float x = -6f + i * 6.1f + R(-1f, 1f);
+                float z = R(7f, 10f);
                 L.Decor(back[i].id, props, new Vector3(x, 0f, z), back[i].h, R(0f, 360f), maxLength: 2f * (z - 1f));
             }
-            // On the raised bed.
-            L.Decor("planter_pot_clay", props, new Vector3(44.5f, BedTop, 1.6f), 3.8f, 0f);
-            L.Decor("shrub_sorrel_01", props, new Vector3(47.5f, BedTop, 1.2f), 3f, 90f);
-            // Giant spade stuck in the mud behind the gutter.
-            L.Decor("rusted_spade_01", props, new Vector3(26.5f, 0f, 3.4f), 14f, 20f, alignLongestTo: 1);
 
-            // Grass blades: tall thin leaning strips, behind and (sparsely) in front of the path.
-            var grassRoot = new GameObject("GrassBlades").transform;
-            grassRoot.SetParent(props);
-            // Only behind the path: blades in front read as poles and hide the hero.
-            for (int i = 0; i < 260; i++)
+            // Real grass clumps (Poly Haven), tall as the little one or taller, behind the path
+            // and a few low ones in front so it walks *through* the grass, not past a wall of it.
+            var grass = new GameObject("Grass").transform;
+            grass.SetParent(props);
+            string[] clumps = { "grass_medium_01", "grass_medium_02", "grass_bermuda_01" };
+            for (int i = 0; i < 70; i++)
             {
-                float x = R(-8f, ShedX - 1f);
-                if (x > PuddleX0 - 0.5f && x < PuddleX1 + 0.5f) continue;   // no grass in the water
-                if (x > BedX0 - 0.5f && x < BedX1 + 0.5f) continue;
-                float z = R(1.2f, 6f);
-                float h = R(1.2f, 6f);
-                var blade = L.Part(PrimitiveType.Cube, "Blade", grassRoot, new Vector3(x, h / 2f, z), new Vector3(0.06f, h, 0.02f), _grass);
-                blade.transform.RotateAround(new Vector3(x, 0f, z), Vector3.forward, R(-14f, 14f));
-                blade.transform.RotateAround(new Vector3(x, 0f, z), Vector3.up, R(0f, 180f));
-                blade.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                blade.isStatic = true;
+                float x = R(-12f, ShedX - 1f);
+                if (x > PuddleX0 - 0.6f && x < PuddleX1 + 0.6f) continue;   // none in the water
+                float z = R(1.3f, 6f);
+                L.Decor(clumps[rng.Next(clumps.Length)], grass, new Vector3(x, 0f, z), R(1.6f, 3.6f), R(0f, 360f), maxLength: 14f);
+            }
+            for (int i = 0; i < 14; i++)
+            {
+                float x = R(-8f, ShedX - 4f);
+                if (x > PuddleX0 - 0.6f && x < PuddleX1 + 0.6f) continue;
+                L.Decor(clumps[rng.Next(clumps.Length)], grass, new Vector3(x, 0f, R(-2.6f, -1.6f)), R(0.5f, 0.9f), R(0f, 360f), maxLength: 3f);
             }
         }
 
         static void CreateMaterials()
         {
-            _mud = L.Mat("Mud", new Color(0.055f, 0.038f, 0.026f), 0.38f);
+            _mud = TexMat("YardMud", "muddy_tracks", new Vector2(24f, 2f), 0.6f, new Color(0.38f, 0.33f, 0.3f));
             _water = L.Mat("PuddleWater", new Color(0.03f, 0.045f, 0.06f), 0.97f);
             _leaf = L.Mat("Leaf", new Color(0.24f, 0.3f, 0.09f), 0.55f);
             _vein = L.Mat("LeafVein", new Color(0.35f, 0.38f, 0.16f), 0.4f);
             _brick = L.Mat("BedBrick", new Color(0.3f, 0.13f, 0.08f), 0.35f);
-            _stream = Transparent(L.Mat("GutterWater", new Color(0.75f, 0.82f, 0.92f, 0.38f), 0.95f, new Color(0.1f, 0.13f, 0.18f)));
+            _flood = Transparent(L.Mat("FloodWater", new Color(0.05f, 0.07f, 0.09f, 0.82f), 0.96f));
             _shedWood = L.Mat("ShedWood", new Color(0.13f, 0.095f, 0.07f), 0.25f);
             _silhouette = L.Mat("NightSilhouette", new Color(0.02f, 0.025f, 0.03f), 0.1f);
-            _grass = L.Mat("GrassBlade", new Color(0.17f, 0.3f, 0.08f), 0.5f);
             _gapGlow = L.Mat("ShedGapGlow", Color.black, 0f, new Color(1f, 0.78f, 0.45f) * 2.2f);
             _rain = ParticleMat("RainStreak");
             _splash = ParticleMat("RainSplash");
+        }
+
+        static Material TexMat(string name, string texId, Vector2 tiling, float smoothness, Color tint)
+        {
+            var m = L.Mat(name, tint, smoothness);
+            const string dir = "Assets/Tiny/Art/Textures";
+            var diff = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{texId}/{texId}_diff_1k.jpg");
+            string norPath = $"{dir}/{texId}/{texId}_nor_gl_1k.jpg";
+            if (AssetImporter.GetAtPath(norPath) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap)
+            {
+                ti.textureType = TextureImporterType.NormalMap;
+                ti.SaveAndReimport();
+            }
+            var nor = AssetDatabase.LoadAssetAtPath<Texture2D>(norPath);
+            if (diff) m.SetTexture("_BaseMap", diff);
+            if (nor) { m.SetTexture("_BumpMap", nor); m.EnableKeyword("_NORMALMAP"); }
+            m.SetTextureScale("_BaseMap", tiling);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         // Switch a URP Lit material to alpha-blended transparency (colour alpha = opacity).
@@ -414,8 +481,8 @@ namespace Tiny.EditorTools
             var follow = cam.GetComponent<Tiny.TinyCamera>();
             (string name, float x, float y)[] spots =
             {
-                ("s1_start", 3f, 0f), ("s2_puddle", 19.5f, 0f), ("s3_gutter", GutterX, 0f),
-                ("s4_duck", 37.5f, 0f), ("s5_bed", 45f, BedTop), ("s6_shed", 53f, 0f),
+                ("s1_start", 3f, 0f), ("s2_log", LogX, 0f), ("s3_puddle", 19.5f, 0f), ("s4_sandbag", 31f, 0f),
+                ("s5_can_pot", 41f, 0f), ("s6_shed", 53f, 0f),
             };
             System.IO.Directory.CreateDirectory("Builds/TinyShots");
             foreach (var s in spots)

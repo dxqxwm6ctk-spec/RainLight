@@ -6,19 +6,21 @@ using UnityEngine.SceneManagement;
 
 namespace Tiny.Testing
 {
-    // Automated play-test for the Storm level: hop the rock, drown once on purpose on a
-    // sinking leaf, cross the puddle properly, time the gutter, push the duck and climb,
-    // walk into the lightning and under the shed door - then confirm the shed level loads.
+    // Automated play-test for the Storm level: hop the can and the log, drown once on purpose
+    // on a sinking leaf, cross the puddle properly, bottle → sandbag, push the can to the
+    // flower pot and climb over, keep ahead of the flood, walk into the lightning and crawl
+    // under the shed - then confirm the shed level loads.
     public class TinyStormPilot : MonoBehaviour
     {
         const string Dir = "Builds/TinyShots";
         TinyPlayer _p;
-        Transform _duck;
+        Transform _can;
+        FloodFront _flood;
         readonly StringBuilder _log = new StringBuilder();
         float _t0, _stuckSince, _holdJumpUntil, _stageAt;
         Vector3 _lastPos;
         string _stage = "walk";
-        bool _done, _drownTested, _waitedForGutter;
+        bool _done, _drownTested;
         int _deathsBefore, _strikesBefore;
 
         void Start()
@@ -28,12 +30,17 @@ namespace Tiny.Testing
             Bind();
             _t0 = Time.time;
             Log($"start in scene '{SceneManager.GetActiveScene().name}' player={Fmt(_p.transform.position)}");
+            // Where every solid thing on the path is (x range, top), to explain any surprise.
+            foreach (var c in FindObjectsByType<Collider>())
+                if (!c.isTrigger && Mathf.Abs(c.bounds.center.z) < 1.5f && c.bounds.size.x < 30f && c.GetComponentInParent<TinyPlayer>() == null)
+                    Log($"  solid '{c.transform.parent?.name}/{c.name}': x {c.bounds.min.x:0.00}..{c.bounds.max.x:0.00}  y {c.bounds.min.y:0.00}..{c.bounds.max.y:0.00}");
         }
 
         void Bind()
         {
             _p = FindAnyObjectByType<TinyPlayer>();
-            _duck = GameObject.Find("RubberDuck_Pushable")?.transform;
+            _can = GameObject.Find("Can_Pushable")?.transform;
+            _flood = FindAnyObjectByType<FloodFront>();
             if (_p) _lastPos = _p.transform.position;
         }
 
@@ -44,7 +51,7 @@ namespace Tiny.Testing
             if (_done || _p == null) return;
             float t = Time.time - _t0;
             var pos = _p.transform.position;
-            bool waiting = _stage == "drown" || _stage == "gutter wait";
+            bool waiting = _stage == "drown";
             if ((pos - _lastPos).sqrMagnitude > 0.0004f || waiting) _stuckSince = t;
             _lastPos = pos;
 
@@ -55,7 +62,8 @@ namespace Tiny.Testing
             switch (_stage)
             {
                 case "walk":
-                    if (g && pos.x > 5.4f && pos.x < 5.9f) Jump();               // rock
+                    if (g && pos.x > 3.85f && pos.x < 4.3f) Jump();              // rusty can
+                    if (g && pos.x > 8.55f && pos.x < 9.05f) Jump();             // firewood
                     if (pos.x > 13.5f) Next("puddle");
                     break;
 
@@ -66,7 +74,7 @@ namespace Tiny.Testing
                     if (g && pos.x > 17.2f && pos.x < 17.55f) Hop();             // leaf 1 -> 2
                     if (g && pos.x > 20.0f && pos.x < 20.35f) Hop();             // leaf 2 -> 3
                     if (g && pos.x > 22.8f && pos.x < 23.15f) Hop();             // leaf 3 -> bank
-                    if (g && pos.x > 24.3f && pos.y > -0.1f) Next("to gutter");
+                    if (g && pos.x > 24.3f && pos.y > -0.1f) Next("sandbag");
                     break;
 
                 case "drown":
@@ -77,27 +85,22 @@ namespace Tiny.Testing
                     else if (t - _stageAt > 6f) { Log("FAIL: leaf never sank"); Next("puddle"); }
                     break;
 
-                case "to gutter":
-                    if (pos.x > 27.2f) Next("gutter wait");
+                case "sandbag":
+                    // Ground → bottle → sandbag.
+                    if (g && pos.y < 0.3f && pos.x > 27.0f && pos.x < 27.6f) Jump();
+                    else if (g && pos.y > 0.6f && pos.y < 1.3f) Jump();
+                    if (g && pos.y > 1.4f) Next("push");
                     break;
 
-                case "gutter wait":
-                {
-                    var h = PulsingHazard.Instance;
-                    bool safe = h != null && !h.IsOn && h.TimeUntilOn > 0.85f;
-                    if (pos.x < 28.3f && !safe) { TinyInput.MoveOverride = 0f; _waitedForGutter = true; }
-                    if (pos.x > 31f) { Log($"passed the gutter (waited={_waitedForGutter})"); Next("duck"); }
-                    break;
-                }
-
-                case "duck":
-                    if (_duck.position.x >= 39.3f) Next("climb");
+                case "push":
+                    if (_can.position.x >= 40.8f) Next("climb");   // up against the pot (its edge is at 41.4)
                     break;
 
                 case "climb":
+                    // Ground → can → flower pot.
                     if (g && pos.y < 0.3f) Jump();
-                    else if (g && pos.y > 0.8f && pos.y < 1.3f) Jump();
-                    if (g && pos.y > 1.8f) { _strikesBefore = Lightning.Strikes; Next("bed"); }
+                    else if (g && pos.y > 0.9f && pos.y < 1.5f) Jump();
+                    if (g && pos.y > 2.0f) { _strikesBefore = Lightning.Strikes; Next("bed"); }
                     break;
 
                 case "bed":
@@ -109,6 +112,10 @@ namespace Tiny.Testing
                     break;   // keep walking; the End zone fades and loads the shed
             }
 
+            if (_stage == "push" || _stage == "climb")
+            {
+                if (t - _stageAt > 1f) { _stageAt = t; Log($"  {_stage}: player={Fmt(pos)} grounded={g} can x={(_can ? _can.position.x.ToString("0.00") : "-")}"); }
+            }
             if (t - _stuckSince > 8f) Finish(false, $"stuck at {Fmt(pos)} in stage {_stage}");
             else if (t > 110f) Finish(false, "time limit");
         }
@@ -131,7 +138,7 @@ namespace Tiny.Testing
 
         void Next(string stage)
         {
-            Log($"{_stage} -> {stage}  player={Fmt(_p.transform.position)}");
+            Log($"{_stage} -> {stage}  player={Fmt(_p.transform.position)}  flood front={(_flood ? _flood.Front.ToString("0.0") : "-")}");
             Shot(stage);
             _stage = stage;
         }

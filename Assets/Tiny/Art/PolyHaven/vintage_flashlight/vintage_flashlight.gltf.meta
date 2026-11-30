@@ -1,0 +1,47 @@
+fileFormatVersion: 2
+guid: 417390cfbd8846f428389bbd0673958a
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\Tiny\Art\PolyHaven\vintage_flashlight\vintage_flashlight.bin
+    assetPath: Assets\Tiny\Art\PolyHaven\vintage_flashlight\vintage_flashlight.bin
+  - type: 1
+    originalUri: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_nor_gl_1k.jpg
+    assetPath: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_nor_gl_1k.jpg
+  - type: 1
+    originalUri: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_diff_1k.jpg
+    assetPath: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_arm_1k.jpg
+    assetPath: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_arm_1k.jpg
+  - type: 1
+    originalUri: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_diff_1k.jpg
+    assetPath: Assets\Tiny\Art\PolyHaven\vintage_flashlight\textures\vintage_flashlight_diff_1k.jpg
+  reportItems:
+  - type: 2
+    code: 20
+    messages:
+    - KHR_materials_specular

@@ -15,13 +15,15 @@ namespace Tiny.Testing
         float _t0, _worstFps = 999f, _fpsSum;
         int _frames, _lastSecond = -1;
         bool _done, _sawPowerOut;
+        int _titleStep;
+        bool _handShot;
         readonly System.Collections.Generic.Dictionary<string, Quaternion> _legStart = new System.Collections.Generic.Dictionary<string, Quaternion>();
         readonly System.Collections.Generic.Dictionary<string, float> _legT = new System.Collections.Generic.Dictionary<string, float>();
         readonly System.Collections.Generic.HashSet<string> _legLogged = new System.Collections.Generic.HashSet<string>();
         readonly System.Collections.Generic.Dictionary<string, FarmAnimal.Phase> _phases = new System.Collections.Generic.Dictionary<string, FarmAnimal.Phase>();
-        static readonly float[] ShotTimes = { 11.62f, 13.55f, 14.4f, 15.6f, 16.5f, 17.1f, 18.5f };
-        static readonly string[] ShotNames = { "strike", "cow_startle", "cow_rear", "cow_bolts", "dog_barks", "dog_jumps", "dog_runs" };
-        readonly bool[] _shot = new bool[7];
+        static readonly float[] ShotTimes = { 11.62f, 13.55f, 14.4f, 15.6f, 16.5f, 17.1f, 18.5f, 19.4f, 20.6f, 22.2f };
+        static readonly string[] ShotNames = { "strike", "cow_startle", "cow_rear", "cow_bolts", "dog_barks", "dog_jumps", "dog_runs", "farmer_porch", "farmer_torch", "farmer_walks" };
+        readonly bool[] _shot = new bool[10];
 
         void Shot(string name)
         {
@@ -63,6 +65,26 @@ namespace Tiny.Testing
             if (t > 1f) { _worstFps = Mathf.Min(_worstFps, fps); _fpsSum += fps; _frames++; }
             if ((int)t != _lastSecond && (int)t % 5 == 0) { _lastSecond = (int)t; Log($"t={t:0}s fps={fps:0}"); }
 
+            // The title screen first: stills of it (with the UI - a screen capture, not a camera
+            // render), then the menu, then New Game.
+            var title = TitleScreen.Instance;
+            if (title != null && title.isActiveAndEnabled)
+            {
+                float[] at = { 5.9f, 7.0f, 9.0f, 9.6f, 12.0f };
+                if (_titleStep < at.Length && t >= at[_titleStep])
+                {
+                    switch (_titleStep)
+                    {
+                        case 0: ScreenCapture.CaptureScreenshot("Builds/TinyShots/p_title_press.png"); Log($"title screen up; lightning strikes so far: {Lightning.Strikes}"); break;
+                        case 1: title.OpenMenuForTests(); Log("title: menu opened"); break;
+                        case 2: ScreenCapture.CaptureScreenshot("Builds/TinyShots/p_title_menu.png"); break;
+                        case 3: title.StartNewGameForTests(); Log($"title: New Game (strikes during the title: {Lightning.Strikes})"); break;
+                        case 4: ScreenCapture.CaptureScreenshot("Builds/TinyShots/p_title_leaving.png"); break;
+                    }
+                    _titleStep++;
+                }
+            }
+
             var power = FindAnyObjectByType<PowerOut>();
             if (!_sawPowerOut && power && power.IsOut) { _sawPowerOut = true; Log($"lightning hit the pole, power out at t={t:0.0}s"); }
 
@@ -89,9 +111,34 @@ namespace Tiny.Testing
             }
 
             float it = IntroDirector.CurrentTime;
+            // A close look at the farmer's flashlight in his hand, mid-walk.
+            if (!_handShot && it >= 21.6f)
+            {
+                _handShot = true;
+                var fl = GameObject.Find("Flashlight");
+                var farmer = GameObject.Find("Farmer");
+                if (fl && farmer)
+                {
+                    var go = new GameObject("HandCam");
+                    var c = go.AddComponent<Camera>();
+                    c.nearClipPlane = 0.02f; c.fieldOfView = 32f;
+                    var f = farmer.transform;
+                    go.transform.position = fl.transform.position + f.forward * 0.9f + f.right * 0.55f + Vector3.up * 0.25f;
+                    go.transform.LookAt(fl.transform.position + Vector3.up * 0.15f);
+                    var rt = new RenderTexture(960, 540, 24) { antiAliasing = 2 };
+                    c.targetTexture = rt; c.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(960, 540, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                    RenderTexture.active = null; c.targetTexture = null;
+                    File.WriteAllBytes("Builds/TinyShots/p_farmer_hand.png", tex.EncodeToPNG());
+                    Destroy(tex); rt.Release(); Destroy(go);
+                    Log($"flashlight parent: {fl.transform.parent?.name}");
+                }
+            }
             for (int i = 0; i < ShotTimes.Length; i++)
                 if (!_shot[i] && it >= ShotTimes[i]) { _shot[i] = true; Shot(ShotNames[i]); }
-            if (t > 60f) Finish(false, "intro never handed over");
+            if (t > 90f) Finish(false, "intro never handed over");
         }
 
         void OnLoaded(Scene s, LoadSceneMode m)

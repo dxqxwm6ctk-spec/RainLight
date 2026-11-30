@@ -28,6 +28,7 @@ namespace Tiny.EditorTools
         // Where things are (metres; house at the origin, road in front at z = -14).
         static readonly Vector3 HeroSpot = new Vector3(11f, 0f, 2.3f);
         const float RoadZ = -14f, PoleZ = -19f, FenceZ = -9f;
+        const bool TorchFlip = false;   // turn the flashlight model end for end if its lens faces backwards
 
         static Material _grass, _road, _windowLit, _windowDark, _barnWood, _roof, _rain, _spark, _hero, _eyes, _blade,
                         _boltCore, _boltHalo, _lampGlow;
@@ -272,6 +273,83 @@ namespace Tiny.EditorTools
                 dogAnimal = a;
             }
 
+            // ---------- the farmer (Fab "Bubba The Handyman", URP) ----------
+            // Out front under the porch lamp, watching the storm. When the power dies he
+            // looks round, clicks on his flashlight and walks down to the fence to see what
+            // happened to the line. Humanoid rig: the pack's own idle and walk clips.
+            Tiny.FarmAnimal farmerAnimal = null;
+            Vector3 farmerStart = Vector3.zero, farmerEnd = Vector3.zero;
+            var farmerPrefab = Asset<GameObject>("Assets/Bubba_The_Handyman/URP/Prefabs/Handyman_Full.prefab");
+            if (farmerPrefab)
+            {
+                var hb = L.WorldBounds(house);
+                float fx0 = lamp ? Mathf.Clamp(lamp.bounds.center.x, hb.min.x + 1f, hb.max.x - 1f) : hb.center.x;
+                farmerStart = new Vector3(fx0, 0f, hb.min.z - 0.8f);
+                var f = Place(farmerPrefab, "Farmer", farm, farmerStart, 1.82f, 0f, null);
+                f.transform.rotation = Quaternion.Euler(0f, 195f, 0f);   // facing the road, half toward the pole
+                const string fa = "Assets/Bubba_The_Handyman/URP/Animations/";
+                var ac = BlendedController("Assets/Tiny/Animation/FarmerIntro.controller", new[]
+                {
+                    ("Calm", fa + "Handyman_idle_1_animation.fbx", true),
+                    ("Startle", fa + "Handyman_idle_1_animation.fbx", true),
+                    ("Run", fa + "Handyman_walk_animation.fbx", true),
+                    ("End", fa + "Handyman_idle_1_animation.fbx", true),
+                });
+                SetController(f, ac);
+                var a = f.AddComponent<Tiny.FarmAnimal>();
+                float stopX = Mathf.Clamp(strikePoint.x + 1.5f, -6f, 6f);
+                // Along the inside of the fence toward the struck pole; he stops a step short of the
+                // wire and shines the torch across the road at it.
+                farmerEnd = new Vector3(stopX, 0f, FenceZ + 1.6f);
+                a.Path = new[] { new Vector3(Mathf.Lerp(fx0, stopX, 0.3f), 0f, Mathf.Lerp(farmerStart.z, farmerEnd.z, 0.6f)), farmerEnd };
+                // A brisk walk, not a run: the walk cycle sped to his real pace so his feet don't slide.
+                var walk = ac.animationClips.FirstOrDefault(c => c && c.name.Contains("walk"));
+                float walkSpeed = walk && walk.averageSpeed.magnitude > 0.5f ? walk.averageSpeed.magnitude : 1.4f;
+                a.Speed = 1.75f; a.Acceleration = 2.2f; a.NominalRunSpeed = walkSpeed;
+                a.TurnRate = 90f; a.LookAhead = 1.2f; a.LeanPerTurn = 0f; a.StopDistance = 1.4f;
+                // A man doesn't flinch like an animal: a half step back, a look round, then off he goes.
+                a.Delay = 6.8f; a.StartleSeconds = 1.4f; a.JumpBack = 0.12f; a.RearAngle = 0f; a.Tremble = 0f;
+                a.Cries = new AudioClip[0]; a.UneasyCries = new AudioClip[0];
+
+                // The flashlight (Poly Haven "Vintage Flashlight", CC0) gripped in his right hand.
+                // Placed with the rig posed mid-walk, so while he walks it points ahead of him and
+                // the beam - coming out of the lens - swings with his arm like a real torch.
+                var anim = f.GetComponentInChildren<Animator>();
+                var hand = anim && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                var finger = anim && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal) : null;
+                bool posed = false;
+                if (hand && walk)
+                {
+                    AnimationMode.StartAnimationMode();
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(anim.gameObject, walk, walk.length * 0.25f);
+                    AnimationMode.EndSampling();
+                    posed = true;
+                }
+                var palm = hand ? (finger ? Vector3.Lerp(hand.position, finger.position, 0.55f) : hand.position + Vector3.down * 0.05f)
+                                : f.transform.TransformPoint(new Vector3(0.3f, 0.95f, 0.15f));
+                var torch = new GameObject("Flashlight").transform;
+                torch.position = palm;
+                L.FitVisual("vintage_flashlight", torch, new Bounds(palm, Vector3.one * 0.26f), true, 2, L._block);
+                torch.rotation = f.transform.rotation * Quaternion.Euler(10f, TorchFlip ? 180f : 0f, 0f);
+                torch.SetParent(hand ? hand : f.transform, true);
+                if (posed) AnimationMode.StopAnimationMode();
+                var beam = L.NewLight("TorchBeam", LightType.Spot, torch, new Color(1f, 0.93f, 0.8f), 45f);
+                beam.transform.localPosition = new Vector3(0f, 0f, TorchFlip ? -0.14f : 0.14f);
+                beam.transform.localRotation = Quaternion.Euler(0f, TorchFlip ? 180f : 0f, 0f);
+                beam.range = 22f; beam.spotAngle = 40f; beam.innerSpotAngle = 18f;
+                beam.shadows = LightShadows.Soft;
+                // A faint cold rim from behind and above (the storm sky), so he reads as a figure
+                // in the dark instead of vanishing once the porch lamp dies.
+                var rim = L.NewLight("FarmerRim", LightType.Point, f.transform, new Color(0.55f, 0.65f, 0.9f), 1.4f);
+                rim.transform.localPosition = new Vector3(-0.6f, 2.4f, -1.4f);
+                rim.range = 3.2f;
+                rim.shadows = LightShadows.None;
+                a.Torch = beam;
+                if (hand == null) Debug.LogWarning("[Tiny] farmer: no humanoid right hand - torch held at the hip");
+                farmerAnimal = a;
+            }
+
             // ---------- the tiny hero in the grass (end of the shot) ----------
             BuildTinyHero(farm);
             TinyGrass(farm, rng);
@@ -318,6 +396,7 @@ namespace Tiny.EditorTools
             power.Dark = _windowDark;
             if (cowAnimal) cowAnimal.Trigger = power;
             if (dogAnimal) dogAnimal.Trigger = power;
+            if (farmerAnimal) farmerAnimal.Trigger = power;
 
             // ---------- camera + path ----------
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -331,7 +410,7 @@ namespace Tiny.EditorTools
             var path = camGo.AddComponent<Tiny.CinematicPath>();
             // Shots: wide farm → the pole (strike at 11.5) → CUT cow startles and bolts → CUT dog
             // barks and runs → CUT over the fence → down into the grass to the tiny hero.
-            path.Keys = new[]
+            var keys = new[]
             {
                 K(0f,     new Vector3(-30f, 14f, -42f),  new Vector3(0f, 2f, 0f), 45f),
                 K(7f,     new Vector3(-22f, 11f, -38f),  new Vector3(0f, 3f, 0f), 42f),
@@ -346,12 +425,27 @@ namespace Tiny.EditorTools
                 K(16.05f, new Vector3(-12.1f, 0.4f, -9.7f), new Vector3(-10.4f, 0.55f, -7.9f), 42f, cut: true, track: 1, trackHeight: 0.5f),
                 K(17.6f,  new Vector3(-12.2f, 0.5f, -10.1f), new Vector3(-10.4f, 0.5f, -7.9f), 44f, track: 1, trackHeight: 0.45f),
                 K(19f,    new Vector3(-11.6f, 1.1f, -13f), new Vector3(-3f, 0.4f, -10.8f), 48f, track: 1, trackHeight: 0.4f),
-                // Over the fence and down into the garden.
-                K(19.05f, new Vector3(6f, 3.5f, -16f),   new Vector3(9.5f, 1f, 0f), 40f, cut: true),
-                K(22.5f,  HeroSpot + new Vector3(-1f, 0.9f, -6.3f), HeroSpot + new Vector3(0f, 0.15f, -0.3f), 42f),
-                K(26f,    HeroSpot + new Vector3(-0.15f, 0.08f, -0.6f), HeroSpot + new Vector3(0f, 0.04f, 0f), 40f),
-            };
-            path.Targets = new[] { cowAnimal ? cowAnimal.transform : null, dogAnimal ? dogAnimal.transform : null };
+            }.ToList();
+            float t0 = 19.05f;
+            if (farmerAnimal)
+            {
+                // The farmer (target 2): in the dark under the dead porch lamp, he looks round,
+                // the flashlight clicks on and he walks toward the camera, down to the fence.
+                // The camera waits inside the fence, past where he'll stop, and he walks toward it.
+                Vector3 fs = farmerStart, fe = farmerEnd;
+                Vector3 camAt = fe + new Vector3(-2.8f, 1.45f, -1.0f);
+                keys.Add(K(19.05f, camAt,                              fs + new Vector3(0f, 1.4f, 0f), 30f, cut: true, track: 2, trackHeight: 1.45f));
+                keys.Add(K(20.9f,  camAt + new Vector3(-0.1f, 0f, 0.05f), fs + new Vector3(0f, 1.4f, 0f), 34f, track: 2, trackHeight: 1.4f));
+                keys.Add(K(22.6f,  camAt + new Vector3(-0.25f, 0f, 0.1f), fe + new Vector3(0f, 1.3f, 0f), 40f, track: 2, trackHeight: 1.35f));
+                Debug.Log($"[Tiny] farmer: start {fs}, stop {fe}, camera {camAt}");
+                t0 = 22.65f;
+            }
+            // Over the fence and down into the garden.
+            keys.Add(K(t0,         new Vector3(6f, 3.5f, -16f),   new Vector3(9.5f, 1f, 0f), 40f, cut: true));
+            keys.Add(K(t0 + 3.45f, HeroSpot + new Vector3(-1f, 0.9f, -6.3f), HeroSpot + new Vector3(0f, 0.15f, -0.3f), 42f));
+            keys.Add(K(t0 + 6.95f, HeroSpot + new Vector3(-0.15f, 0.08f, -0.6f), HeroSpot + new Vector3(0f, 0.04f, 0f), 40f));
+            path.Keys = keys.ToArray();
+            path.Targets = new[] { cowAnimal ? cowAnimal.transform : null, dogAnimal ? dogAnimal.transform : null, farmerAnimal ? farmerAnimal.transform : null };
             path.Apply(cam, 0f);
 
             // ---------- sound bed + weather ----------
@@ -365,6 +459,9 @@ namespace Tiny.EditorTools
             weather.Rain = GameObject.Find("Rain").GetComponent<ParticleSystem>();
             weather.RainSound = rainSrc;
             weather.WindSound = windSrc;
+            // Raindrop rings on the wet road and the path by the house.
+            L.BuildWetRipples("RoadRipples", env, new Vector3(0f, 0.02f, RoadZ), new Vector2(160f, 7f), 7f);
+            L.BuildWetRipples("PathRipples", env, new Vector3(0f, 0.015f, FenceZ + 1.4f), new Vector2(30f, 2.6f), 2.6f);
 
             // ---------- glow (bloom), film tone mapping, vignette ----------
             BuildPostFx(env);
@@ -382,13 +479,15 @@ namespace Tiny.EditorTools
             director.Power = power;
             director.StrikeAt = 11.5f;
 
+            // ---------- the title screen over the first shot ----------
+            director.WaitForTitle = true;
+            TinyTitleBuilder.Build(cam, director, lights.Count > 0 ? lights[0].transform.position : houseCenter);
+
             if (!AssetDatabase.IsValidFolder("Assets/Tiny/Scenes")) AssetDatabase.CreateFolder("Assets/Tiny", "Scenes");
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new System.Exception($"Could not save {ScenePath}");
             AssetDatabase.Refresh();
 
-            // Intro first, then the levels.
-            var rest = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && File.Exists(s.path));
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(rest).ToArray();
+            L.SetSceneOrder();   // intro first, then the levels
             Debug.Log($"[Tiny] Farm intro built: {ScenePath} (barn: {(barnPrefab ? "Fab" : "stand-in")}, cow: {(cow ? "yes" : "no")}, dog: {(dog ? "yes" : "no")})");
         }
 
@@ -598,8 +697,10 @@ namespace Tiny.EditorTools
             var m = ps.main;
             m.simulationSpace = ParticleSystemSimulationSpace.World;
             m.prewarm = true;
-            m.startLifetime = 1.4f; m.startSpeed = 16f; m.startSize = 0.012f; m.maxParticles = 9000;
-            m.startColor = new Color(0.7f, 0.76f, 0.9f, 0.3f);
+            // Mixed drop sizes and speeds: streak lengths vary like real rain, not a grid of sticks.
+            m.startLifetime = 1.4f; m.startSpeed = new ParticleSystem.MinMaxCurve(13f, 19f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.013f); m.maxParticles = 9000;
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.76f, 0.9f, 0.12f), new Color(0.75f, 0.8f, 0.92f, 0.26f));
             var em = ps.emission; em.rateOverTime = 6500f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(50f, 50f, 0.1f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
@@ -609,6 +710,23 @@ namespace Tiny.EditorTools
             r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1f;
             r.maxParticleSize = 0.004f;   // drops right by the lens can't balloon into thick bars
             go.AddComponent<Tiny.FollowCamera>().Offset = new Vector3(0f, 12f, 8f);
+
+            // Drops bursting on the ground around where the camera looks.
+            var sp = new GameObject("GroundSplashes");
+            sp.transform.SetParent(fx);
+            sp.transform.SetPositionAndRotation(new Vector3(0f, 0.03f, 0f), Quaternion.Euler(-90f, 0f, 0f));
+            var sps = sp.AddComponent<ParticleSystem>();
+            var sm = sps.main;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = 0.25f; sm.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.2f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f); sm.gravityModifier = 1.5f; sm.maxParticles = 1500;
+            sm.startColor = new Color(0.75f, 0.8f, 0.92f, 0.4f);
+            var sem = sps.emission; sem.rateOverTime = 900f;
+            var ssh = sps.shape; ssh.shapeType = ParticleSystemShapeType.Box; ssh.scale = new Vector3(24f, 24f, 0.01f);
+            var sr = sp.GetComponent<ParticleSystemRenderer>();
+            sr.sharedMaterial = _rain;
+            sr.renderMode = ParticleSystemRenderMode.Stretch; sr.velocityScale = 0.04f; sr.lengthScale = 1.4f;
+            var spf = sp.AddComponent<Tiny.FollowCamera>(); spf.Offset = new Vector3(0f, 0f, 9f); spf.KeepY = true;
         }
 
         static ParticleSystem BuildSparks(Transform fx, Vector3 at)
@@ -856,9 +974,12 @@ namespace Tiny.EditorTools
             sky.intensity = 1.2f;   // lit enough to judge materials
             CloseUp("cow", "Cow", new Vector3(2.5f, 1.2f, -3.5f));
             CloseUp("dog", "Dog", new Vector3(1.2f, 0.6f, -1.8f));
+            CloseUp("farmer", "Farmer", new Vector3(1.6f, 1.5f, -2.6f));
+            var fl = GameObject.Find("Flashlight");
+            if (fl) { cam.transform.position = fl.transform.position + new Vector3(0.35f, 0.15f, -0.45f); cam.transform.LookAt(fl.transform.position); cam.fieldOfView = 35f; L.Capture(cam, 960, 540, "Builds/TinyShots/x_flashlight.png"); }
             CloseUp("street_lamp", "StreetLamp", new Vector3(-4f, 0.5f, -7f));
             sky.intensity = baseSky;
-            File.WriteAllText("Builds/TinyShots/x_anim.txt", AnimDiag("Cow") + "\n" + AnimDiag("Dog"));
+            File.WriteAllText("Builds/TinyShots/x_anim.txt", AnimDiag("Cow") + "\n" + AnimDiag("Dog") + "\n" + AnimDiag("Farmer"));
             var lampLights = GameObject.Find("StreetLamp")?.GetComponentsInChildren<Light>();
             File.WriteAllText("Builds/TinyShots/x_info.txt",
                 (lampLights == null ? "no street lamp" : string.Join("\n", lampLights.Select(l => $"{l.name}: {l.type} intensity={l.intensity} range={l.range} enabled={l.enabled} units={l.lightUnit}"))) +

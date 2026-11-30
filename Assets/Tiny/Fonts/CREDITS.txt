@@ -1,0 +1,4 @@
+Fonts from Google Fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.org):
+- Playfair Display Black (Claus Eggers Sorensen)
+- Cormorant Garamond Light Italic (Christian Thalmann)
+- Jost Regular / Medium (indestructible type*)

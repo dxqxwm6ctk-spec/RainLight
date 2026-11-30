@@ -22,6 +22,9 @@ namespace Tiny
         public AudioSource Zap;
         public PowerOut Power;
 
+        [Header("Title screen")]
+        public bool WaitForTitle;           // hold on the first shot until Begin() (the title screen calls it)
+
         [Header("Timing")]
         public float FadeInSeconds = 2f;
         public float FadeOutSeconds = 1.6f;
@@ -31,18 +34,31 @@ namespace Tiny
         public float Time01 => Path.Duration > 0 ? _t / Path.Duration : 1f;
 
         float _t;
-        bool _struck, _leaving;
+        bool _struck, _leaving, _waiting;
 
         void Start()
         {
             Finished = false;
+            CurrentTime = 0f;
             Path.Apply(Cam, 0f);
+            _waiting = WaitForTitle;
+            if (_waiting) { if (Fade) Fade.alpha = 0f; return; }   // the title shows the farm behind it
+            StartCoroutine(FadeTo(0f, FadeInSeconds));
+        }
+
+        // The title screen hands over: from black, into the opening shot.
+        public void Begin()
+        {
+            if (!_waiting) return;
+            _waiting = false;
+            _t = 0f;
+            if (Fade) Fade.alpha = 1f;
             StartCoroutine(FadeTo(0f, FadeInSeconds));
         }
 
         void Update()
         {
-            if (_leaving) return;
+            if (_leaving || _waiting) return;
             _t += Time.deltaTime;
             CurrentTime = _t;
             Path.Apply(Cam, _t);
