@@ -32,6 +32,19 @@ namespace Tiny
             return b;
         }
 
+        // A bolt frozen at full brightness, for stills made in the editor (no coroutines there).
+        public static LightningBolt SpawnStill(Transform parent, Material core, Material halo, Vector3 from, Vector3 to, float width)
+        {
+            var go = new GameObject("BoltStill");
+            go.transform.SetParent(parent, false);
+            var b = go.AddComponent<LightningBolt>();
+            b.Core = core; b.Halo = halo;
+            b.CoreWidth = width; b.HaloWidth = width * 3f;
+            b.Build(from, to, 1f);
+            b.SetAlpha(1f);
+            return b;
+        }
+
         IEnumerator Run(Vector3 from, Vector3 to)
         {
             float full = ImpactLight ? ImpactLight.intensity : 0f;

@@ -31,6 +31,29 @@ jobs:
           tar -xzf xcode-project.tgz
           ls iOS | head
 
+      # The game's icon from the repo, scaled into every slot of the Xcode icon set - so a
+      # project exported before the icon changed still gets the current one.
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+          lfs: true
+          sparse-checkout: Assets/Tiny/Art/Icon
+          sparse-checkout-cone-mode: false
+
+      - name: Use the current app icon
+        run: |
+          SRC=repo/Assets/Tiny/Art/Icon/AppIcon.png
+          SET=iOS/Unity-iPhone/Images.xcassets/AppIcon.appiconset
+          if [ -f "$SRC" ] && [ -d "$SET" ]; then
+            for f in "$SET"/*.png; do
+              w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
+              sips -s format png -z "$w" "$w" "$SRC" --out "$f" > /dev/null
+              echo "icon $w -> $(basename "$f")"
+            done
+          else
+            echo "no AppIcon.png in the repo - keeping Unity's icons"
+          fi
+
       - name: Install CocoaPods (if Podfile)
         working-directory: iOS
         run: if [ -f Podfile ]; then pod install --repo-update; fi
