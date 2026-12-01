@@ -191,6 +191,7 @@ namespace Tiny.EditorTools
 
             // ---------- sound + game ----------
             var (fade, endText) = L.BuildUi();
+            TinyTouchBuilder.Build();   // on-screen buttons on phones
             var gameGo = new GameObject("Game");
             var sounds = gameGo.AddComponent<Tiny.TinySounds>();
             sounds.Steps = new[] { L.Clip("step_1"), L.Clip("step_2"), L.Clip("step_3"), L.Clip("step_4") };

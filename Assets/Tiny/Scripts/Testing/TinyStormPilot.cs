@@ -1,7 +1,10 @@
 #if UNITY_EDITOR
 using System.IO;
 using System.Text;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 
 namespace Tiny.Testing
@@ -19,7 +22,7 @@ namespace Tiny.Testing
         readonly StringBuilder _log = new StringBuilder();
         float _t0, _stuckSince, _holdJumpUntil, _stageAt;
         Vector3 _lastPos;
-        string _stage = "walk";
+        string _stage = "touch";
         bool _done, _drownTested;
         int _deathsBefore, _strikesBefore;
 
@@ -30,6 +33,7 @@ namespace Tiny.Testing
             Bind();
             _t0 = Time.time;
             Log($"start in scene '{SceneManager.GetActiveScene().name}' player={Fmt(_p.transform.position)}");
+            StartCoroutine(TouchTest());
             // Where every solid thing on the path is (x range, top), to explain any surprise.
             foreach (var c in FindObjectsByType<Collider>())
                 if (!c.isTrigger && Mathf.Abs(c.bounds.center.z) < 1.5f && c.bounds.size.x < 30f && c.GetComponentInParent<TinyPlayer>() == null)
@@ -46,9 +50,43 @@ namespace Tiny.Testing
 
         int Deaths { get { TinySounds.PlayCounts.TryGetValue("death", out int d); return d; } }
 
+        // The phone buttons, through the real input system: a virtual touchscreen presses
+        // "right" (the little one must walk right) and then "jump" (it must leave the ground).
+        IEnumerator TouchTest()
+        {
+            var tc = FindAnyObjectByType<TouchControls>();
+            if (tc == null) { Log("touch test: no TouchControls in the level"); _stage = "walk"; yield break; }
+            TinyInput.MoveOverride = null;
+            var ts = InputSystem.AddDevice<Touchscreen>();
+            // Wait out the level's fade-in (input is off while the game is busy), then let the buttons appear.
+            while (TinyGame.Instance != null && (TinyGame.Instance.Busy || !TinyInput.Enabled)) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "sp_touch_controls.png"));
+            yield return null;
+            float x0 = _p.transform.position.x;
+            InputSystem.QueueStateEvent(ts, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = tc.ScreenCenter(tc.Right) });
+            yield return new WaitForSeconds(0.5f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "sp_touch_right_pressed.png"));
+            yield return new WaitForSeconds(0.3f);
+            float walked = _p.transform.position.x - x0;
+            InputSystem.QueueStateEvent(ts, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = tc.ScreenCenter(tc.Right) });
+            yield return new WaitForSeconds(0.3f);
+            float y0 = _p.transform.position.y, peak = y0;
+            InputSystem.QueueStateEvent(ts, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = tc.ScreenCenter(tc.Jump) });
+            for (float t = 0f; t < 0.6f; t += Time.deltaTime) { peak = Mathf.Max(peak, _p.transform.position.y); yield return null; }
+            InputSystem.QueueStateEvent(ts, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = tc.ScreenCenter(tc.Jump) });
+            yield return new WaitForSeconds(0.6f);
+            InputSystem.RemoveDevice(ts);
+            bool ok = walked > 0.8f && peak - y0 > 0.5f;
+            Log($"touch buttons: right walked {walked:0.00}, jump rose {peak - y0:0.00} -> {(ok ? "OK" : "FAIL")}");
+            if (!ok) { Finish(false, "on-screen touch buttons don't move the player"); yield break; }
+            Next("walk");
+        }
+
         void Update()
         {
             if (_done || _p == null) return;
+            if (_stage == "touch") { _stuckSince = Time.time - _t0; return; }
             float t = Time.time - _t0;
             var pos = _p.transform.position;
             bool waiting = _stage == "drown";

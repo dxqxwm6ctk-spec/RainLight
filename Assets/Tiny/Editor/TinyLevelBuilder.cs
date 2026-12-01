@@ -266,6 +266,7 @@ namespace Tiny.EditorTools
 
             // ---------- fade + end card ----------
             var (fade, endText) = BuildUi();
+            TinyTouchBuilder.Build();   // on-screen buttons on phones
             var gameGo = new GameObject("Game");
             var sounds = gameGo.AddComponent<Tiny.TinySounds>();
             sounds.Steps = new[] { Clip("step_1"), Clip("step_2"), Clip("step_3"), Clip("step_4") };

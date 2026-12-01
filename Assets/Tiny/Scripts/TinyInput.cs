@@ -4,7 +4,8 @@ using UnityEngine.InputSystem;
 namespace Tiny
 {
     // One place that reads keyboard, gamepad and touch.
-    // Touch: drag on the left half to move, tap the right half to jump.
+    // Touch: the on-screen buttons (TouchControls) when a level has them; otherwise
+    // drag on the left half to move, tap the right half to jump.
     public static class TinyInput
     {
         public static bool Enabled = true;
@@ -13,6 +14,12 @@ namespace Tiny
         public static float? MoveOverride;
         public static bool JumpPressedOverride;
         public static bool JumpHeldOverride;
+
+        // Set every frame by the on-screen buttons (TouchControls).
+        public static bool ButtonsActive;
+        public static float ButtonMove;
+        public static bool ButtonJumpPressed;
+        public static bool ButtonJumpHeld;
 
         static int _touchMoveId = -1;
         static Vector2 _touchMoveStart;
@@ -47,6 +54,7 @@ namespace Tiny
                     if (pad.dpad.right.isPressed) x = 1f;
                 }
                 if (Mathf.Abs(_touchMove) > 0f) x = _touchMove;
+                if (ButtonsActive && Mathf.Abs(ButtonMove) > 0f) x = ButtonMove;
                 return Mathf.Clamp(x, -1f, 1f);
             }
         }
@@ -63,7 +71,7 @@ namespace Tiny
                 return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame
                                        || kb.upArrowKey.wasPressedThisFrame))
                        || (pad != null && pad.buttonSouth.wasPressedThisFrame)
-                       || _touchJumpPressed;
+                       || _touchJumpPressed || (ButtonsActive && ButtonJumpPressed);
             }
         }
 
@@ -78,7 +86,7 @@ namespace Tiny
                 var pad = Gamepad.current;
                 return (kb != null && (kb.spaceKey.isPressed || kb.wKey.isPressed || kb.upArrowKey.isPressed))
                        || (pad != null && pad.buttonSouth.isPressed)
-                       || _touchJumpHeld;
+                       || _touchJumpHeld || (ButtonsActive && ButtonJumpHeld);
             }
         }
 
@@ -91,7 +99,8 @@ namespace Tiny
             _touchJumpHeld = false;
 
             var ts = Touchscreen.current;
-            if (ts == null) { _touchMove = 0f; _touchMoveId = -1; return; }
+            // The buttons read touches themselves; the invisible half-screen zones are off then.
+            if (ts == null || ButtonsActive) { _touchMove = 0f; _touchMoveId = -1; return; }
 
             bool moveStillDown = false;
             float half = Screen.width * 0.5f;

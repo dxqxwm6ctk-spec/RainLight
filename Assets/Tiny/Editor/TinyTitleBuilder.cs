@@ -159,8 +159,11 @@ namespace Tiny.EditorTools
             return m;
         }
 
-        // A radial sprite generated once and kept as a PNG (d = 0 at the centre, 1 at the edge).
-        static Sprite Sprite(string name, int size, System.Func<float, Color> shade)
+        // A radial sprite (d = 0 at the centre, 1 at the edge).
+        internal static Sprite Sprite(string name, int size, System.Func<float, Color> shade) => Sprite(name, size, (x, y) => { float dx = x * 2f - 1f, dy = y * 2f - 1f; return shade(Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy))); });
+
+        // A sprite generated once and kept as a PNG; shade gets the pixel position in 0..1.
+        internal static Sprite Sprite(string name, int size, System.Func<float, float, Color> shade)
         {
             if (!AssetDatabase.IsValidFolder(UiArt)) { if (!AssetDatabase.IsValidFolder("Assets/Tiny/Art")) AssetDatabase.CreateFolder("Assets/Tiny", "Art"); AssetDatabase.CreateFolder("Assets/Tiny/Art", "UI"); }
             string path = $"{UiArt}/{name}.png";
@@ -168,8 +171,7 @@ namespace Tiny.EditorTools
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
-                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
-                    tex.SetPixel(x, y, shade(Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy))));
+                    tex.SetPixel(x, y, shade((x + 0.5f) / size, (y + 0.5f) / size));
                 }
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);

@@ -15,6 +15,26 @@ public static class CIBuild
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
 
+    // Local export for a Sideloadly test build (Tools/ios_sideload.ps1): no team, no signing -
+    // Sideloadly signs the finished .ipa with the tester's own Apple ID. Quits Unity when done.
+    public static void BuildIOSSideload()
+    {
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.alhasanstudio.rainlight");
+        PlayerSettings.iOS.appleEnableAutomaticSigning = false;
+        PlayerSettings.iOS.buildNumber = DateTime.Now.ToString("yyMMddHH");
+        var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        Debug.Log("[CIBuild] iOS sideload scenes: " + string.Join(", ", scenes));
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = scenes,
+            locationPathName = "build/iOS",
+            target = BuildTarget.iOS,
+            options = BuildOptions.None
+        });
+        Debug.Log($"[CIBuild] iOS sideload export: {report.summary.result}, errors: {report.summary.totalErrors}, size: {report.summary.totalSize / 1e6:0} MB");
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
     public static void BuildIOS()
     {
         string bundleId = Arg("bundleId");
