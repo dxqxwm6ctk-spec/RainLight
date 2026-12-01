@@ -81,8 +81,21 @@ jobs:
           # The product can be a symlink into the build folder: copy what it points to.
           REAL=$(cd "$APP" && pwd -P)
           echo "app: $APP -> $REAL ($(du -sh "$REAL" | cut -f1))"
+          rm -rf Payload Rainlight.ipa
           mkdir -p Payload && ditto "$REAL" "Payload/$(basename "$APP")"
-          (cd . && ditto -c -k --sequesterRsrc --keepParent Payload Rainlight.ipa)
+          # Strip stale/ad-hoc signatures (UnityRuntime.framework ships a pre-signed static
+          # framework whose binary Xcode replaces with a stub when signing is off) and xattrs
+          # so Sideloadly signs every bundle cleanly from scratch.
+          find Payload -name "_CodeSignature" -prune -exec rm -rf {} +
+          while IFS= read -r -d '' bin; do
+            if file "$bin" | grep -q "Mach-O"; then
+              codesign --remove-signature "$bin" 2>/dev/null || true
+            fi
+          done < <(find Payload -maxdepth 4 -type f -print0)
+          xattr -cr Payload
+          # Store .plist files uncompressed (-n .plist) to avoid Sideloadly's compressed
+          # Info.plist hashing bug (0xe8008001).
+          zip -qry -n .plist Rainlight.ipa Payload
           ls -lh Rainlight.ipa
           SIZE=$(stat -f%z Rainlight.ipa)
           if [ "$SIZE" -lt 10000000 ]; then echo "IPA is too small ($SIZE bytes) - the app was not packed"; exit 1; fi
