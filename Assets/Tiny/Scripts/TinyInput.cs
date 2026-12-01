@@ -9,21 +9,26 @@ namespace Tiny
     public static class TinyInput
     {
         public static bool Enabled = true;
+        public static bool DepthMode = false;
 
         // Set by automated play-tests to drive the player; null/false in normal play.
         public static float? MoveOverride;
+        public static float? DepthOverride;
+        public static bool GrabHeldOverride;
         public static bool JumpPressedOverride;
         public static bool JumpHeldOverride;
 
         // Set every frame by the on-screen buttons (TouchControls).
         public static bool ButtonsActive;
         public static float ButtonMove;
+        public static float ButtonDepth;
+        public static bool ButtonGrabHeld;
         public static bool ButtonJumpPressed;
         public static bool ButtonJumpHeld;
 
         static int _touchMoveId = -1;
         static Vector2 _touchMoveStart;
-        static float _touchMove;
+        static float _touchMove, _touchDepth;
         static int _lastFrame = -1;
         static bool _touchJumpPressed;
         static bool _touchJumpHeld;
@@ -59,6 +64,73 @@ namespace Tiny
             }
         }
 
+        public static float Depth
+        {
+            get
+            {
+                if (!Enabled || !DepthMode) return 0f;
+                if (DepthOverride.HasValue) return DepthOverride.Value;
+                Poll();
+                float z = 0f;
+                var kb = Keyboard.current;
+                if (kb != null)
+                {
+                    if (kb.sKey.isPressed || kb.downArrowKey.isPressed) z -= 1f;
+                    if (kb.wKey.isPressed || kb.upArrowKey.isPressed) z += 1f;
+                }
+                var pad = Gamepad.current;
+                if (pad != null)
+                {
+                    float s = pad.leftStick.y.ReadValue();
+                    if (Mathf.Abs(s) > 0.2f) z = s;
+                    if (pad.dpad.down.isPressed) z = -1f;
+                    if (pad.dpad.up.isPressed) z = 1f;
+                }
+                if (Mathf.Abs(_touchDepth) > 0f) z = _touchDepth;
+                if (ButtonsActive && Mathf.Abs(ButtonDepth) > 0f) z = ButtonDepth;
+                return Mathf.Clamp(z, -1f, 1f);
+            }
+        }
+
+        public static bool SprintHeld
+        {
+            get
+            {
+                if (!Enabled) return false;
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                return (kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed))
+                       || (pad != null && pad.leftTrigger.ReadValue() > 0.4f);
+            }
+        }
+
+        public static bool GrabHeld
+        {
+            get
+            {
+                if (!Enabled) return false;
+                if (GrabHeldOverride) return true;
+                Poll();
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                return (kb != null && (kb.fKey.isPressed || kb.leftCtrlKey.isPressed || kb.gKey.isPressed))
+                       || (pad != null && pad.buttonWest.isPressed)
+                       || (ButtonsActive && ButtonGrabHeld);
+            }
+        }
+
+        public static bool CrouchHeld
+        {
+            get
+            {
+                if (!Enabled) return false;
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                return (kb != null && (kb.cKey.isPressed || kb.leftAltKey.isPressed))
+                       || (pad != null && pad.buttonEast.isPressed);
+            }
+        }
+
         public static bool JumpPressed
         {
             get
@@ -68,8 +140,8 @@ namespace Tiny
                 Poll();
                 var kb = Keyboard.current;
                 var pad = Gamepad.current;
-                return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame
-                                       || kb.upArrowKey.wasPressedThisFrame))
+                return (kb != null && (kb.spaceKey.wasPressedThisFrame
+                                       || (!DepthMode && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame))))
                        || (pad != null && pad.buttonSouth.wasPressedThisFrame)
                        || _touchJumpPressed || (ButtonsActive && ButtonJumpPressed);
             }
@@ -84,7 +156,8 @@ namespace Tiny
                 Poll();
                 var kb = Keyboard.current;
                 var pad = Gamepad.current;
-                return (kb != null && (kb.spaceKey.isPressed || kb.wKey.isPressed || kb.upArrowKey.isPressed))
+                return (kb != null && (kb.spaceKey.isPressed
+                                       || (!DepthMode && (kb.wKey.isPressed || kb.upArrowKey.isPressed))))
                        || (pad != null && pad.buttonSouth.isPressed)
                        || _touchJumpHeld || (ButtonsActive && ButtonJumpHeld);
             }
@@ -100,7 +173,7 @@ namespace Tiny
 
             var ts = Touchscreen.current;
             // The buttons read touches themselves; the invisible half-screen zones are off then.
-            if (ts == null || ButtonsActive) { _touchMove = 0f; _touchMoveId = -1; return; }
+            if (ts == null || ButtonsActive) { _touchMove = _touchDepth = 0f; _touchMoveId = -1; return; }
 
             bool moveStillDown = false;
             float half = Screen.width * 0.5f;
@@ -120,11 +193,13 @@ namespace Tiny
                 {
                     moveStillDown = true;
                     float dx = pos.x - _touchMoveStart.x;
+                    float dy = pos.y - _touchMoveStart.y;
                     _touchMove = Mathf.Abs(dx) < TouchDeadZone ? 0f : Mathf.Clamp(dx / TouchFullTilt, -1f, 1f);
+                    _touchDepth = Mathf.Abs(dy) < TouchDeadZone ? 0f : Mathf.Clamp(dy / TouchFullTilt, -1f, 1f);
                 }
                 else if (t.press.isPressed && pos.x >= half) _touchJumpHeld = true;
             }
-            if (!moveStillDown) { _touchMoveId = -1; _touchMove = 0f; }
+            if (!moveStillDown) { _touchMoveId = -1; _touchMove = _touchDepth = 0f; }
         }
     }
 }

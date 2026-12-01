@@ -12,7 +12,7 @@ namespace Tiny.EditorTools
     /// </summary>
     public static class TinyTouchBuilder
     {
-        public static Tiny.TouchControls Build()
+        public static Tiny.TouchControls Build(bool depthMode = false)
         {
             var canvasGo = new GameObject("TouchControls", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
             var canvas = canvasGo.GetComponent<Canvas>();
@@ -44,15 +44,32 @@ namespace Tiny.EditorTools
                 return new Color(1f, 1f, 1f, alpha);
             });
 
-            var left = Button("Left", safe, ring, chevron, new Vector2(0, 0), new Vector2(230, 200), 190f, 180f, out var leftRing);
-            var right = Button("Right", safe, ring, chevron, new Vector2(0, 0), new Vector2(470, 200), 190f, 0f, out var rightRing);
-            var jump = Button("Jump", safe, ring, chevron, new Vector2(1, 0), new Vector2(-250, 220), 230f, 90f, out var jumpRing);
-
             var tc = canvasGo.AddComponent<Tiny.TouchControls>();
             tc.Group = group;
             tc.SafeArea = safe;
-            tc.Left = left; tc.Right = right; tc.Jump = jump;
-            tc.LeftRing = leftRing; tc.RightRing = rightRing; tc.JumpRing = jumpRing;
+
+            if (depthMode)
+            {
+                tc.Left = Button("Left", safe, ring, chevron, new Vector2(0, 0), new Vector2(205, 225), 148f, 180f, out tc.LeftRing);
+                tc.Right = Button("Right", safe, ring, chevron, new Vector2(0, 0), new Vector2(465, 225), 148f, 0f, out tc.RightRing);
+                tc.Up = Button("Up", safe, ring, chevron, new Vector2(0, 0), new Vector2(335, 345), 148f, 90f, out tc.UpRing);
+                tc.Down = Button("Down", safe, ring, chevron, new Vector2(0, 0), new Vector2(335, 105), 148f, -90f, out tc.DownRing);
+            }
+            else
+            {
+                tc.Left = Button("Left", safe, ring, chevron, new Vector2(0, 0), new Vector2(230, 200), 190f, 180f, out tc.LeftRing);
+                tc.Right = Button("Right", safe, ring, chevron, new Vector2(0, 0), new Vector2(470, 200), 190f, 0f, out tc.RightRing);
+            }
+            var grabIcon = S.Sprite("touch_grab", 128, (x, y) =>
+            {
+                // Two parallel vertical grip bars (clean minimalist Grab/Pull icon).
+                float bar1 = Mathf.Max(Mathf.Abs(x - 0.37f) - 0.055f, Mathf.Abs(y - 0.5f) - 0.22f);
+                float bar2 = Mathf.Max(Mathf.Abs(x - 0.63f) - 0.055f, Mathf.Abs(y - 0.5f) - 0.22f);
+                float alpha = Mathf.Clamp01((-Mathf.Min(bar1, bar2)) / 0.025f);
+                return new Color(1f, 1f, 1f, alpha);
+            });
+            tc.Grab = Button("Grab", safe, ring, grabIcon, new Vector2(1, 0), new Vector2(-470, 195), 165f, 0f, out tc.GrabRing);
+            tc.Jump = Button("Jump", safe, ring, chevron, new Vector2(1, 0), new Vector2(-240, 220), 220f, 90f, out tc.JumpRing);
             return tc;
         }
 

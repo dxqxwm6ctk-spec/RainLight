@@ -11,8 +11,12 @@ namespace Tiny
     {
         public float StartLean = -3f;      // degrees; negative leans away from the fall
         public float FallTo = 90f;         // degrees from upright toward +X
-        public float PushTime = 0.25f;     // seconds of pushing needed
+        public float PushTime = 0.45f;     // grab first (~0.2s), then brace and shove over
         public float Gravity = 9f;         // angular acceleration scale
+
+        public bool IsStanding => !_falling && !_down;
+        public bool IsBeingPushed => !_falling && !_down && _pushed > 0.001f;
+        public float PushProgress => PushTime > 0f ? Mathf.Clamp01(_pushed / PushTime) : 0f;
 
         Rigidbody _rb;
         float _angle, _speed, _pushed;
@@ -31,9 +35,12 @@ namespace Tiny
         {
             if (_falling || _down) return;
             var p = c.rigidbody ? c.rigidbody.GetComponent<TinyPlayer>() : null;
-            if (p == null || p.Velocity.x < -0.05f || TinyInput.Move < 0.5f) return;
+            if (p == null) return;
+            // Support both 2.5D (TinyInput.Move > 0.5) and Third-Person/Depth (moving +X into the plank).
+            bool pressingRight = p.DesiredWorldMoveX > 0.35f || (!p.AllowDepth && TinyInput.Move > 0.5f);
+            if (!pressingRight || p.Velocity.x < -0.15f) return;
             _pushed += Time.fixedDeltaTime;
-            if (_pushed >= PushTime) { _falling = true; _speed = 20f; }
+            if (_pushed >= PushTime) { _falling = true; _speed = 22f; }
         }
 
         void OnCollisionExit(Collision c) { if (!_falling) _pushed = 0f; }

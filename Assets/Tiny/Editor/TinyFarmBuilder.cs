@@ -102,21 +102,28 @@ namespace Tiny.EditorTools
             // ---------- the house ----------
             Tiny.FarmAnimal cowAnimal = null, dogAnimal = null;
             var house = Place(Fab("Wooden_House"), "House", farm, new Vector3(0f, 0f, 0f), 6.4f, 180f, null);
+            TinyMobileOptimizer.ApplyToHierarchy(house, 2200, splitByNormal: true);
+            foreach (var hr in house.GetComponentsInChildren<Renderer>(true))
+            {
+                hr.gameObject.isStatic = true;
+                if (hr.bounds.size.magnitude < 2.0f) hr.shadowCastingMode = ShadowCastingMode.Off;
+            }
             var windows = house.GetComponentsInChildren<Renderer>()
                 .Where(r => r.sharedMaterials.Any(m => m && m.name.Contains("Window"))).ToArray();
             foreach (var w in windows) w.sharedMaterial = _windowLit;
             var lamp = house.GetComponentsInChildren<Renderer>().FirstOrDefault(r => r.sharedMaterials.Any(m => m && m.name.Contains("Lamp")));
 
-            // Warm light inside each window (a few, so it stays cheap).
+            // Warm light inside each window (a few, so it stays cheap on mobile).
             var houseCenter = L.WorldBounds(house).center;
             var lights = new System.Collections.Generic.List<Light>();
-            foreach (var w in windows.OrderBy(r => r.bounds.center.x).Where((r, i) => i % 2 == 0).Take(6))
+            foreach (var w in windows.OrderBy(r => r.bounds.center.x).Where((r, i) => i % 2 == 0).Take(3))
             {
                 var b = w.bounds;
                 var inward = (houseCenter - b.center); inward.y = 0f;
-                var l = L.NewLight("WindowLight", LightType.Point, farm, new Color(1f, 0.72f, 0.42f), 2.2f);
+                var l = L.NewLight("WindowLight", LightType.Point, farm, new Color(1f, 0.72f, 0.42f), 2.4f);
                 l.transform.position = b.center + inward.normalized * 0.8f;
-                l.range = 5f;
+                l.range = 6f;
+                l.shadows = LightShadows.None;
                 lights.Add(l);
             }
             if (lamp)
@@ -124,6 +131,7 @@ namespace Tiny.EditorTools
                 var l = L.NewLight("PorchLamp", LightType.Point, farm, new Color(1f, 0.75f, 0.45f), 1.6f);
                 l.transform.position = lamp.bounds.center + Vector3.down * 0.15f;
                 l.range = 6f;
+                l.shadows = LightShadows.None;
                 l.gameObject.AddComponent<Tiny.LightFlicker>();
                 lights.Add(l);
             }
@@ -141,6 +149,7 @@ namespace Tiny.EditorTools
             {
                 float x0 = -45f + i * 20f;
                 var unit = Place(polePrefab, $"PowerPoles_{i}", farm, new Vector3(x0 + 10f, 0f, PoleZ), 8f, 0f, L._wall);
+                TinyMobileOptimizer.ApplyToHierarchy(unit, 500, splitByNormal: true);
                 var b = L.WorldBounds(unit);
                 if (i == 2) { strikePole = unit.transform; strikePoint = new Vector3(b.min.x + 0.15f, b.max.y - 0.3f, PoleZ); }
             }
@@ -152,7 +161,8 @@ namespace Tiny.EditorTools
                 for (int i = 0; i < 9; i++)
                 {
                     if (i == 6) continue;   // a missing panel: the gap the little one came through
-                    Place(fencePrefab, $"Fence_{i}", farm, new Vector3(-8f + i * 2.9f, 0f, FenceZ), 1.8f, 90f, null);
+                    var fence = Place(fencePrefab, $"Fence_{i}", farm, new Vector3(-8f + i * 2.9f, 0f, FenceZ), 1.8f, 90f, null);
+                    TinyMobileOptimizer.ApplyToHierarchy(fence, 2500, splitByNormal: false, castShadows: false);
                 }
             }
 
@@ -161,18 +171,18 @@ namespace Tiny.EditorTools
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             // Standing trees behind the farm: leafy ones and a few dead ones for the mood.
             for (int i = 0; i < 6; i++)
-                L.Decor("jacaranda_tree", farm, new Vector3(R(-45f, 40f), 0f, R(18f, 42f)), R(9f, 13f), R(0f, 360f));
+                TinyMobileOptimizer.ApplyToHierarchy(L.Decor("jacaranda_tree", farm, new Vector3(R(-45f, 40f), 0f, R(18f, 42f)), R(9f, 13f), R(0f, 360f)), 10000, splitByNormal: false, castShadows: false);
             for (int i = 0; i < 4; i++)
-                L.Decor("dead_quiver_trunk", farm, new Vector3(R(-35f, 30f), 0f, R(12f, 26f)), R(6f, 9f), R(0f, 360f));
+                TinyMobileOptimizer.ApplyToHierarchy(L.Decor("dead_quiver_trunk", farm, new Vector3(R(-35f, 30f), 0f, R(12f, 26f)), R(6f, 9f), R(0f, 360f)), 3500, splitByNormal: true, castShadows: false);
             // Fallen logs lie on the ground (that's what these models are).
-            L.Decor("dead_tree_trunk", farm, new Vector3(-17f, 0f, 12f), 0.9f, 35f, alignLongestTo: 0, maxLength: 7f);
-            L.Decor("dead_tree_trunk_02", farm, new Vector3(18f, 0f, 14f), 0.9f, -20f, alignLongestTo: 0, maxLength: 6f);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("dead_tree_trunk", farm, new Vector3(-17f, 0f, 12f), 0.9f, 35f, alignLongestTo: 0, maxLength: 7f), 4000, splitByNormal: true, castShadows: false);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("dead_tree_trunk_02", farm, new Vector3(18f, 0f, 14f), 0.9f, -20f, alignLongestTo: 0, maxLength: 6f), 4000, splitByNormal: true, castShadows: false);
             for (int i = 0; i < 6; i++)
-                L.Decor("fir_sapling", farm, new Vector3(R(-40f, 35f), 0f, R(12f, 34f)), R(4f, 7f), R(0f, 360f));
+                TinyMobileOptimizer.ApplyToHierarchy(L.Decor("fir_sapling", farm, new Vector3(R(-40f, 35f), 0f, R(12f, 34f)), R(4f, 7f), R(0f, 360f)), 3500, splitByNormal: false, castShadows: false);
             for (int i = 0; i < 8; i++)
-                L.Decor("shrub_02", farm, new Vector3(R(-10f, 12f), 0f, R(-7f, 9f)) + new Vector3(i % 2 == 0 ? -9.5f : 9.5f, 0f, 0f) * 0.4f, R(0.8f, 1.6f), R(0f, 360f));
-            L.Decor("tree_stump_01", farm, new Vector3(-14f, 0f, -4f), 0.7f, 30f);
-            L.Decor("wooden_barrels_01", farm, new Vector3(-20f, 0f, 2f), 1.2f, 60f);
+                TinyMobileOptimizer.ApplyToHierarchy(L.Decor("shrub_02", farm, new Vector3(R(-10f, 12f), 0f, R(-7f, 9f)) + new Vector3(i % 2 == 0 ? -9.5f : 9.5f, 0f, 0f) * 0.4f, R(0.8f, 1.6f), R(0f, 360f)), 8000, splitByNormal: true, castShadows: false);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("tree_stump_01", farm, new Vector3(-14f, 0f, -4f), 0.7f, 30f), 4000, splitByNormal: true, castShadows: false);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("wooden_barrels_01", farm, new Vector3(-20f, 0f, 2f), 1.2f, 60f), 2500, splitByNormal: true, castShadows: false);
 
             // Street lamp at the gate (Fab, URP version) - it dies with the rest of the power.
             var lampPrefab = Asset<GameObject>("Assets/Sat Productions/G-01/Street Lights Pack 01/Prefabs/Street_Light_A_01.prefab");
@@ -182,9 +192,13 @@ namespace Tiny.EditorTools
                 street.name = "StreetLamp";
                 street.transform.SetParent(farm);
                 street.transform.SetPositionAndRotation(new Vector3(9.5f, 0f, -10.6f), Quaternion.Euler(0f, 180f, 0f));
-                // The pack ships very dim lights (25 cd, 5 m) - make it a real pool of light on the road.
-                foreach (var l in street.GetComponentsInChildren<Light>())
+                // Keep a single shadow-free light on the street lamp for mobile performance.
+                var lampLightsAll = street.GetComponentsInChildren<Light>();
+                for (int li = 0; li < lampLightsAll.Length; li++)
                 {
+                    var l = lampLightsAll[li];
+                    l.shadows = LightShadows.None;
+                    if (li > 0) { l.enabled = false; continue; }
                     l.intensity = 700f;
                     l.range = 16f;
                     l.color = new Color(1f, 0.9f, 0.75f);
@@ -331,6 +345,7 @@ namespace Tiny.EditorTools
                 var torch = new GameObject("Flashlight").transform;
                 torch.position = palm;
                 L.FitVisual("vintage_flashlight", torch, new Bounds(palm, Vector3.one * 0.26f), true, 2, L._block);
+                TinyMobileOptimizer.ApplyToHierarchy(torch.gameObject, 1500, splitByNormal: true, castShadows: false);
                 torch.rotation = f.transform.rotation * Quaternion.Euler(10f, TorchFlip ? 180f : 0f, 0f);
                 torch.SetParent(hand ? hand : f.transform, true);
                 if (posed) AnimationMode.StopAnimationMode();
@@ -338,7 +353,7 @@ namespace Tiny.EditorTools
                 beam.transform.localPosition = new Vector3(0f, 0f, TorchFlip ? -0.14f : 0.14f);
                 beam.transform.localRotation = Quaternion.Euler(0f, TorchFlip ? 180f : 0f, 0f);
                 beam.range = 22f; beam.spotAngle = 40f; beam.innerSpotAngle = 18f;
-                beam.shadows = LightShadows.Soft;
+                beam.shadows = LightShadows.None;
                 // A faint cold rim from behind and above (the storm sky), so he reads as a figure
                 // in the dark instead of vanishing once the porch lamp dies.
                 var rim = L.NewLight("FarmerRim", LightType.Point, f.transform, new Color(0.55f, 0.65f, 0.9f), 1.4f);
@@ -406,7 +421,7 @@ namespace Tiny.EditorTools
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
-            camData.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.FastApproximateAntialiasing;
             var path = camGo.AddComponent<Tiny.CinematicPath>();
             // Shots: wide farm → the pole (strike at 11.5) → CUT cow startles and bolts → CUT dog
             // barks and runs → CUT over the fence → down into the grass to the tiny hero.
@@ -453,9 +468,10 @@ namespace Tiny.EditorTools
             bed.transform.SetParent(fx);
             // Real recordings (Assets/Tiny/Audio/Recorded, CC0) when present, synthesized otherwise.
             var recordedRain = Recorded(c => c.StartsWith("rain_loop_rec"));
-            var rainSrc = Loop(bed, recordedRain, "storm_loop", 0.7f);
-            var windSrc = Loop(bed, null, "wind_loop", 0.45f);
+            var rainSrc = Loop(bed, recordedRain, "storm_loop", 0.08f);
+            var windSrc = Loop(bed, null, "wind_loop", 0.05f);
             var weather = fx.gameObject.AddComponent<Tiny.WeatherSystem>();
+            weather.BaseRate = 1500f;
             weather.Rain = GameObject.Find("Rain").GetComponent<ParticleSystem>();
             weather.RainSound = rainSrc;
             weather.WindSound = windSrc;
@@ -658,34 +674,67 @@ namespace Tiny.EditorTools
             hero.SetParent(parent);
             hero.position = HeroSpot;
             hero.rotation = Quaternion.Euler(0f, 200f, 0f);   // glancing toward the camera
-            L.Part(PrimitiveType.Capsule, "Body", hero, new Vector3(0f, 0.047f, 0f), new Vector3(0.052f, 0.045f, 0.048f), _hero);
-            foreach (float s in new[] { -1f, 1f })
-                L.Part(PrimitiveType.Sphere, "Eye", hero, new Vector3(s * 0.01f, 0.07f, 0.022f), Vector3.one * 0.0085f, _eyes);
-            var glow = L.NewLight("HeroGlow", LightType.Point, hero, new Color(0.9f, 0.85f, 0.7f), 0.08f);
-            glow.transform.localPosition = new Vector3(0f, 0.08f, 0.15f);
-            glow.range = 0.35f;
+            if (!L.BuildHeroVisual(hero, 0.104f, _eyes, animate: false))
+            {
+                L.Part(PrimitiveType.Capsule, "Body", hero, new Vector3(0f, 0.047f, 0f), new Vector3(0.052f, 0.045f, 0.048f), _hero);
+                foreach (float s in new[] { -1f, 1f })
+                    L.Part(PrimitiveType.Sphere, "Eye", hero, new Vector3(s * 0.01f, 0.07f, 0.022f), Vector3.one * 0.0085f, _eyes);
+            }
+            var glow = L.NewLight("HeroGlow", LightType.Point, hero, new Color(0.9f, 0.86f, 0.75f), 0.11f);
+            glow.transform.localPosition = new Vector3(0f, 0.085f, 0.15f);
+            glow.range = 0.4f;
         }
 
         // Grass at the hero's scale, so the last shot reads as "tiny".
+        // Combined into a single mesh (1 draw call instead of 420).
         static void TinyGrass(Transform parent, System.Random rng)
         {
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             var root = new GameObject("TinyGrass").transform;
             root.SetParent(parent);
+
+            var tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var cubeMesh = tempCube.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(tempCube);
+
+            var combines = new System.Collections.Generic.List<CombineInstance>(420);
             for (int i = 0; i < 420; i++)
             {
                 var off = new Vector3(R(-1.6f, 1.6f), 0f, R(-0.9f, 1.8f));
                 if (off.magnitude < 0.12f) continue;   // keep the hero clear
                 var p = HeroSpot + off;
                 float h = R(0.05f, 0.3f);
-                var b = L.Part(PrimitiveType.Cube, "Blade", root, p + Vector3.up * h / 2f, new Vector3(0.006f, h, 0.002f), _blade);
-                b.transform.RotateAround(p, Vector3.forward, R(-15f, 15f));
-                b.transform.RotateAround(p, Vector3.up, R(0f, 180f));
-                b.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                var tilt = Quaternion.AngleAxis(R(-15f, 15f), Vector3.forward);
+                var yaw = Quaternion.AngleAxis(R(0f, 180f), Vector3.up);
+                var rot = yaw * tilt;
+                var center = p + rot * (Vector3.up * (h * 0.5f));
+                combines.Add(new CombineInstance
+                {
+                    mesh = cubeMesh,
+                    transform = Matrix4x4.TRS(center, rot, new Vector3(0.006f, h, 0.002f))
+                });
             }
-            L.Decor("shrub_sorrel_01", root, HeroSpot + new Vector3(0.35f, 0f, 0.25f), 0.12f, 40f);
-            L.Decor("fern_02", root, HeroSpot + new Vector3(-0.6f, 0f, 0.8f), 0.45f, 120f);
-            L.Decor("moon_rock_02", root, HeroSpot + new Vector3(0.25f, 0f, -0.15f), 0.07f, 10f);
+            var combinedMesh = new Mesh { name = "TinyGrass_Combined" };
+            combinedMesh.CombineMeshes(combines.ToArray(), true, true);
+            combinedMesh.RecalculateBounds();
+            MeshUtility.Optimize(combinedMesh);
+            if (!AssetDatabase.IsValidFolder("Assets/Tiny/Art/OptimizedMeshes"))
+                AssetDatabase.CreateFolder("Assets/Tiny/Art", "OptimizedMeshes");
+            const string grassMeshPath = "Assets/Tiny/Art/OptimizedMeshes/TinyGrass_Combined.asset";
+            AssetDatabase.DeleteAsset(grassMeshPath);
+            AssetDatabase.CreateAsset(combinedMesh, grassMeshPath);
+
+            var bladesGo = new GameObject("GrassBlades");
+            bladesGo.transform.SetParent(root);
+            bladesGo.AddComponent<MeshFilter>().sharedMesh = combinedMesh;
+            var br = bladesGo.AddComponent<MeshRenderer>();
+            br.sharedMaterial = _blade;
+            br.shadowCastingMode = ShadowCastingMode.Off;
+            bladesGo.isStatic = true;
+
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("shrub_sorrel_01", root, HeroSpot + new Vector3(0.35f, 0f, 0.25f), 0.12f, 40f), 2500, splitByNormal: true, castShadows: false);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("fern_02", root, HeroSpot + new Vector3(-0.6f, 0f, 0.8f), 0.45f, 120f), 3500, splitByNormal: true, castShadows: false);
+            TinyMobileOptimizer.ApplyToHierarchy(L.Decor("moon_rock_02", root, HeroSpot + new Vector3(0.25f, 0f, -0.15f), 0.07f, 10f), 1000, splitByNormal: true, castShadows: false);
         }
 
         static void BuildRain(Transform fx)
@@ -699,9 +748,9 @@ namespace Tiny.EditorTools
             m.prewarm = true;
             // Mixed drop sizes and speeds: streak lengths vary like real rain, not a grid of sticks.
             m.startLifetime = 1.4f; m.startSpeed = new ParticleSystem.MinMaxCurve(13f, 19f);
-            m.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.013f); m.maxParticles = 9000;
+            m.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.013f); m.maxParticles = 2400;
             m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.76f, 0.9f, 0.12f), new Color(0.75f, 0.8f, 0.92f, 0.26f));
-            var em = ps.emission; em.rateOverTime = 6500f;
+            var em = ps.emission; em.rateOverTime = 1500f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(50f, 50f, 0.1f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(-2.5f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0f);
@@ -719,9 +768,9 @@ namespace Tiny.EditorTools
             var sm = sps.main;
             sm.simulationSpace = ParticleSystemSimulationSpace.World;
             sm.startLifetime = 0.25f; sm.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.2f);
-            sm.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f); sm.gravityModifier = 1.5f; sm.maxParticles = 1500;
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f); sm.gravityModifier = 1.5f; sm.maxParticles = 350;
             sm.startColor = new Color(0.75f, 0.8f, 0.92f, 0.4f);
-            var sem = sps.emission; sem.rateOverTime = 900f;
+            var sem = sps.emission; sem.rateOverTime = 200f;
             var ssh = sps.shape; ssh.shapeType = ParticleSystemShapeType.Box; ssh.scale = new Vector3(24f, 24f, 0.01f);
             var sr = sp.GetComponent<ParticleSystemRenderer>();
             sr.sharedMaterial = _rain;
@@ -837,12 +886,8 @@ namespace Tiny.EditorTools
             _eyes = L._eyes;
             _blade = L.Mat("TinyBlade", new Color(0.13f, 0.22f, 0.07f), 0.45f);
             _rain = ParticleMat("FarmRain", Color.white);
-            // Fade drops that pass within ~2.5 m of the camera.
-            _rain.SetFloat("_CameraFadingEnabled", 1f);
-            _rain.SetFloat("_CameraNearFadeDistance", 0.6f);
-            _rain.SetFloat("_CameraFarFadeDistance", 2.5f);
-            _rain.SetVector("_CameraFadeParams", new Vector4(0.6f, 1f / (2.5f - 0.6f), 0f, 0f));
-            _rain.EnableKeyword("_FADING_ON");
+            _rain.SetFloat("_CameraFadingEnabled", 0f);
+            _rain.DisableKeyword("_FADING_ON");
             _spark = Additive(ParticleMat("PoleSpark", new Color(4f, 3.4f, 2.4f)));
             _boltCore = Additive(ParticleMat("BoltCore", new Color(6f, 6.4f, 8f)));
             _boltHalo = Additive(ParticleMat("BoltHalo", new Color(0.1f, 0.12f, 0.22f)));
@@ -917,13 +962,14 @@ namespace Tiny.EditorTools
 
         // ================= review stills =================
 
-        static void Capture()
+        internal static void Capture()
         {
             var cam = Camera.main;
             var path = cam.GetComponent<Tiny.CinematicPath>();
             var sky = GameObject.Find("StormSky").GetComponent<Light>();
             var power = Object.FindAnyObjectByType<Tiny.PowerOut>();
-            var rain = GameObject.Find("Rain").GetComponent<ParticleSystem>();
+            var rain = GameObject.Find("FX/Rain")?.GetComponent<ParticleSystem>()
+                       ?? Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).FirstOrDefault(p => p.name == "Rain");
             Directory.CreateDirectory("Builds/TinyShots");
 
             var target = GameObject.Find("StrikeTarget").transform.position;

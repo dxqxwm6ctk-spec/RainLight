@@ -11,22 +11,30 @@ namespace Tiny
         public AudioSource WindSound;
 
         [Header("Rain")]
-        public float BaseRate = 6500f;
+        public float BaseRate = 1500f;
         public Vector2 RateRange = new Vector2(0.65f, 1.35f);    // × BaseRate, calm → gust
         public Vector2 Slant = new Vector2(-1f, -6f);            // sideways speed, calm → gust
 
         [Header("Sound")]
-        public Vector2 RainVolume = new Vector2(0.45f, 0.85f);
-        public Vector2 WindVolume = new Vector2(0.15f, 0.7f);
+        public Vector2 RainVolume = new Vector2(0.14f, 0.34f);
+        public Vector2 WindVolume = new Vector2(0.08f, 0.32f);
+        [Range(0f, 1f)] public float TitleDuck = 0.4f;   // gentler rain while on the title screen
 
         [Header("Gusts")]
         public float GustSpeed = 0.13f;      // how quickly the wind changes
 
         public float Gust { get; private set; }   // 0 calm .. 1 strongest
 
-        float _seed;
+        float _seed, _duck = 1f;
 
         void Awake() => _seed = Random.value * 100f;
+
+        void Start()
+        {
+            if (TitleScreen.Instance != null) _duck = TitleDuck;
+            if (RainSound) RainSound.volume = RainVolume.x * _duck;
+            if (WindSound) WindSound.volume = WindVolume.x * _duck;
+        }
 
         void Update()
         {
@@ -44,8 +52,12 @@ namespace Tiny
                 var vel = Rain.velocityOverLifetime;
                 vel.x = new ParticleSystem.MinMaxCurve(Mathf.Lerp(Slant.x, Slant.y, Gust));
             }
-            if (RainSound) RainSound.volume = Mathf.Lerp(RainVolume.x, RainVolume.y, Gust);
-            if (WindSound) WindSound.volume = Mathf.Lerp(WindVolume.x, WindVolume.y, Gust * Gust);
+
+            float duckGoal = (TitleScreen.Instance != null && TitleScreen.Instance.Current != TitleScreen.Stage.Done) ? TitleDuck : 1f;
+            _duck = Mathf.MoveTowards(_duck, duckGoal, Time.deltaTime * 0.6f);
+
+            if (RainSound) RainSound.volume = Mathf.Lerp(RainVolume.x, RainVolume.y, Gust) * _duck;
+            if (WindSound) WindSound.volume = Mathf.Lerp(WindVolume.x, WindVolume.y, Gust * Gust) * _duck;
         }
     }
 }

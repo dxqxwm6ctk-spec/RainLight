@@ -173,12 +173,12 @@ namespace Tiny.EditorTools
                 true, 1, _block);
 
             // ---------- decoration (no colliders unless noted) ----------
-            Decor("steel_frame_shelves_01", props, new Vector3(3f, 0f, 3.9f), 15f, 0f);
-            Decor("desk_lamp_arm_01", props, new Vector3(15.6f, PlatformTop, 1.4f), 4.5f, 200f);
+            TinyMobileOptimizer.ApplyToHierarchy(Decor("steel_frame_shelves_01", props, new Vector3(3f, 0f, 3.9f), 15f, 0f), 3500, splitByNormal: true);
+            TinyMobileOptimizer.ApplyToHierarchy(Decor("desk_lamp_arm_01", props, new Vector3(15.6f, PlatformTop, 1.4f), 4.5f, 200f), 3500, splitByNormal: true);
             // A giant gnome looming behind the tool chest.
-            Decor("garden_gnome", props, new Vector3(25.5f, 0f, 4f), 7f, 160f);
-            Decor("spray_paint_bottles", props, new Vector3(31f, 0f, 2f), 2.4f, 20f);
-            Decor("watering_can_metal_01", props, new Vector3(36f, 0f, 2.8f), 3.2f, -30f);
+            TinyMobileOptimizer.ApplyToHierarchy(Decor("garden_gnome", props, new Vector3(25.5f, 0f, 4f), 7f, 160f), 4000, splitByNormal: false);
+            TinyMobileOptimizer.ApplyToHierarchy(Decor("spray_paint_bottles", props, new Vector3(31f, 0f, 2f), 2.4f, 20f), 2500, splitByNormal: true);
+            TinyMobileOptimizer.ApplyToHierarchy(Decor("watering_can_metal_01", props, new Vector3(36f, 0f, 2.8f), 3.2f, -30f), 3000, splitByNormal: true);
             // A hammer lying across the path: a small hop.
             var hammer = Decor("wooden_hammer_01", props, new Vector3(30f, 0f, 0f), 0.6f, 0f, alignLongestTo: 0, maxLength: 3f);
             AddBoundsCollider(hammer, 1.0f);
@@ -283,6 +283,7 @@ namespace Tiny.EditorTools
             game.Respawn = spawn;
             game.Fade = fade;
             game.EndText = endText;
+            game.NextScene = "TinyWarehouse";
 
             if (!AssetDatabase.IsValidFolder("Assets/Tiny/Scenes")) AssetDatabase.CreateFolder("Assets/Tiny", "Scenes");
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -296,10 +297,18 @@ namespace Tiny.EditorTools
         // ================= helpers =================
 
         // The game's scene order, whichever scene was just rebuilt: the farm intro first (what
-        // CI builds and the device launches), then the storm, then the shed.
+        // CI builds and the device launches), then the storm, then the shed, then the warehouse.
         internal static void SetSceneOrder()
         {
-            string[] story = { "Assets/Tiny/Scenes/TinyFarmIntro.unity", "Assets/Tiny/Scenes/TinyStorm.unity", "Assets/Tiny/Scenes/TinyTestLevel.unity" };
+            string[] story =
+            {
+                "Assets/Tiny/Scenes/TinyFarmIntro.unity",
+                "Assets/Tiny/Scenes/TinyStorm.unity",
+                "Assets/Tiny/Scenes/TinyTestLevel.unity",
+                "Assets/Tiny/Scenes/TinyWarehouse.unity",
+                "Assets/Tiny/Scenes/TinyMilitaryDepot.unity",
+                "Assets/Tiny/Scenes/TinyDeepStorage.unity",
+            };
             var list = story.Where(System.IO.File.Exists).Select(p => new EditorBuildSettingsScene(p, true)).ToList();
             list.AddRange(EditorBuildSettings.scenes.Where(s => !story.Contains(s.path) && System.IO.File.Exists(s.path)));
             EditorBuildSettings.scenes = list.ToArray();
@@ -319,33 +328,459 @@ namespace Tiny.EditorTools
             visual.SetParent(root.transform, false);
             visual.localRotation = Quaternion.Euler(0f, 90f, 0f);
 
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            Object.DestroyImmediate(body.GetComponent<Collider>());
-            body.transform.SetParent(visual, false);
-            body.transform.localPosition = new Vector3(0f, 0.47f, 0f);
-            body.transform.localScale = new Vector3(0.52f, 0.45f, 0.48f);
-            body.GetComponent<Renderer>().sharedMaterial = _hero;
+            if (!BuildHeroVisual(visual, 1.04f, _eyes, animate: true))
+            {
+                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "Body";
+                Object.DestroyImmediate(body.GetComponent<Collider>());
+                body.transform.SetParent(visual, false);
+                body.transform.localPosition = new Vector3(0f, 0.47f, 0f);
+                body.transform.localScale = new Vector3(0.52f, 0.45f, 0.48f);
+                body.GetComponent<Renderer>().sharedMaterial = _hero;
 
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    eye.name = side < 0 ? "EyeL" : "EyeR";
+                    Object.DestroyImmediate(eye.GetComponent<Collider>());
+                    eye.transform.SetParent(visual, false);
+                    eye.transform.localPosition = new Vector3(side * 0.1f, 0.7f, 0.22f);
+                    eye.transform.localScale = Vector3.one * 0.085f;
+                    eye.GetComponent<Renderer>().sharedMaterial = _eyes;
+                }
+            }
+
+            // A soft glow so the little ghost and hat always read cleanly in the dark.
+            var glow = NewLight("HeroGlow", LightType.Point, root.transform, new Color(0.9f, 0.86f, 0.75f), 0.75f);
+            glow.transform.localPosition = new Vector3(0f, 0.85f, -0.8f);
+            glow.range = 2.4f;
+
+            var p = root.AddComponent<Tiny.TinyPlayer>();
+            p.Visual = visual;
+            AttachHeldToolsToPlayer(p, visual);
+            return p;
+        }
+
+        static void AttachHeldToolsToPlayer(Tiny.TinyPlayer p, Transform visual)
+        {
+            var anim = visual.GetComponentInChildren<Tiny.TinyBoyAnimator>();
+            if (anim == null || anim.HandR == null) return;
+            var hand = anim.HandR;
+
+            var drillPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Tiny/Art/ConstructionTools/Meshes/SM_ElectricDrill_01a.FBX");
+            if (drillPrefab != null)
+            {
+                var d = (GameObject)PrefabUtility.InstantiatePrefab(drillPrefab);
+                d.name = "Held_Drill";
+                foreach (var c in d.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                var m = ToolMaterial("ElectricDrill_01a");
+                foreach (var r in d.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (m != null) r.sharedMaterial = m;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                d.transform.SetParent(hand, false);
+                var b = WorldBounds(d);
+                float s = 0.24f / Mathf.Max(b.size.magnitude, 1e-4f);
+                d.transform.localScale = Vector3.one * s;
+                d.transform.localPosition = new Vector3(0f, 0.05f, 0.03f);
+                d.transform.localRotation = Quaternion.Euler(75f, 0f, 0f);
+                d.SetActive(false);
+                p.HeldDrillVisual = d;
+            }
+
+            var gasPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Tiny/Art/ConstructionTools/Meshes/SM_GasCan_01a.FBX");
+            if (gasPrefab != null)
+            {
+                var g = (GameObject)PrefabUtility.InstantiatePrefab(gasPrefab);
+                g.name = "Held_FuelCan";
+                foreach (var c in g.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                var m = ToolMaterial("GasCan_01a");
+                foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (m != null) r.sharedMaterial = m;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                g.transform.SetParent(hand, false);
+                var b = WorldBounds(g);
+                float s = 0.28f / Mathf.Max(b.size.magnitude, 1e-4f);
+                g.transform.localScale = Vector3.one * s;
+                g.transform.localPosition = new Vector3(0f, 0.07f, 0.02f);
+                g.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                g.SetActive(false);
+                p.HeldFuelVisual = g;
+            }
+
+            var fuse = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            fuse.name = "Held_Fuse";
+            Object.DestroyImmediate(fuse.GetComponent<Collider>());
+            fuse.GetComponent<Renderer>().sharedMaterial = Mat("FuseGlow", new Color(0.2f, 0.9f, 1f), 0.7f, new Color(0.25f, 0.9f, 1f) * 2.5f);
+            fuse.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            fuse.transform.SetParent(hand, false);
+            fuse.transform.localScale = new Vector3(0.05f, 0.08f, 0.05f);
+            fuse.transform.localPosition = new Vector3(0f, 0.06f, 0.02f);
+            fuse.SetActive(false);
+            p.HeldFuseVisual = fuse;
+        }
+
+        internal static Material ToolMaterial(string key)
+        {
+            string matPath = $"{MatDir}/Tool_{key}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, matPath);
+            }
+            string tDir = "Assets/Tiny/Art/ConstructionTools/Textures";
+            var alb = AssetDatabase.LoadAssetAtPath<Texture2D>($"{tDir}/TX_{key}_ALB.png");
+            var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>($"{tDir}/TX_{key}_NRM.png");
+            if (nrm != null && AssetImporter.GetAtPath($"{tDir}/TX_{key}_NRM.png") is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap)
+            {
+                ti.textureType = TextureImporterType.NormalMap;
+                ti.SaveAndReimport();
+                nrm = AssetDatabase.LoadAssetAtPath<Texture2D>($"{tDir}/TX_{key}_NRM.png");
+            }
+            if (alb != null) { m.SetTexture("_BaseMap", alb); m.mainTexture = alb; }
+            if (nrm != null) { m.SetTexture("_BumpMap", nrm); m.EnableKeyword("_NORMALMAP"); }
+            m.SetColor("_BaseColor", Color.white);
+            m.color = Color.white;
+            m.SetFloat("_Metallic", 0.35f);
+            m.SetFloat("_Smoothness", 0.45f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        internal static GameObject BuildToolProp(string fbxName, string toolKey, Transform parent, Vector3 bottomCenter, float height, float yaw, bool castShadows = true)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Tiny/Art/ConstructionTools/Meshes/{fbxName}.FBX");
+            var b = new Bounds(bottomCenter + Vector3.up * (height * 0.5f), new Vector3(height * 4f, height, height * 4f));
+            var holder = new GameObject($"Prop_{toolKey}");
+            holder.transform.SetParent(parent);
+            holder.transform.position = bottomCenter;
+            var v = FitPrefab(prefab, toolKey, holder.transform, b, true, -1, _block);
+            if (v != null)
+            {
+                v.transform.RotateAround(bottomCenter, Vector3.up, yaw);
+                var m = ToolMaterial(toolKey);
+                foreach (var r in v.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (m != null) r.sharedMaterial = m;
+                    r.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                }
+            }
+            return holder;
+        }
+
+        internal static Tiny.TinyToolPickup SpawnToolPickup(Transform parent, Tiny.TinyToolKind kind, string displayName, Vector3 pos)
+        {
+            var go = new GameObject($"Pickup_{kind}");
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+
+            var spin = new GameObject("Spin").transform;
+            spin.SetParent(go.transform, false);
+            spin.localPosition = new Vector3(0f, 0.35f, 0f);
+
+            if (kind == Tiny.TinyToolKind.Drill)
+            {
+                BuildToolProp("SM_ElectricDrill_01a", "ElectricDrill_01a", spin, spin.position - Vector3.up * 0.16f, 0.44f, 35f, false);
+            }
+            else if (kind == Tiny.TinyToolKind.FuelCan)
+            {
+                BuildToolProp("SM_GasCan_01a", "GasCan_01a", spin, spin.position - Vector3.up * 0.18f, 0.48f, 25f, false);
+            }
+            else
+            {
+                var fuse = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                fuse.name = "FuseCore";
+                Object.DestroyImmediate(fuse.GetComponent<Collider>());
+                fuse.GetComponent<Renderer>().sharedMaterial = Mat("FuseGlow", new Color(0.2f, 0.9f, 1f), 0.7f, new Color(0.25f, 0.9f, 1f) * 2.8f);
+                fuse.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                fuse.transform.SetParent(spin, false);
+                fuse.transform.localScale = new Vector3(0.16f, 0.24f, 0.16f);
+            }
+
+            Color col = kind == Tiny.TinyToolKind.Fuse ? new Color(0.35f, 0.9f, 1f) : new Color(1f, 0.8f, 0.38f);
+            var light = NewLight("PickupBeacon", LightType.Point, go.transform, col, 2.2f);
+            light.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+            light.range = 2.8f;
+            light.shadows = LightShadows.None;
+
+            go.AddComponent<Tiny.Resettable>();
+            var pk = go.AddComponent<Tiny.TinyToolPickup>();
+            pk.Kind = kind;
+            pk.DisplayName = displayName;
+            pk.VisualSpin = spin;
+            return pk;
+        }
+
+        internal static Tiny.TinyRepairStation SpawnRepairStation(
+            Transform parent, string name, Tiny.TinyToolKind requiredTool,
+            string missingMsg, string actionMsg, string doneMsg,
+            Vector3 pos, Vector3 wireTarget, Tiny.TinyLockedGate gate, bool isGenerator = false)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+
+            var matRed = Mat("WireRed", new Color(0.6f, 0.08f, 0.06f), 0.4f, new Color(1f, 0.15f, 0.1f) * 2.2f);
+            var matGreen = Mat("WireGreen", new Color(0.08f, 0.65f, 0.25f), 0.4f, new Color(0.25f, 1f, 0.45f) * 2.4f);
+
+            if (isGenerator)
+            {
+                BuildToolProp("SM_PetrolCutter_01a", "PetrolCutter_01a", go.transform, pos, 0.78f, -35f, true);
+            }
+            else
+            {
+                var panel = Part(PrimitiveType.Cube, "PanelBox", go.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.55f, 0.82f, 0.42f), _wall);
+                panel.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
+            }
+
+            var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            lamp.name = "StatusLamp";
+            Object.DestroyImmediate(lamp.GetComponent<Collider>());
+            lamp.transform.SetParent(go.transform, false);
+            lamp.transform.localPosition = new Vector3(0f, isGenerator ? 0.88f : 0.96f, 0f);
+            lamp.transform.localScale = Vector3.one * 0.16f;
+            var lampR = lamp.GetComponent<Renderer>();
+            lampR.sharedMaterial = matRed;
+            lampR.shadowCastingMode = ShadowCastingMode.Off;
+
+            // Glowing floor wire connecting station -> locked gate so player sees the objective immediately!
+            Vector3 start = new Vector3(pos.x, 0.03f, pos.z);
+            Vector3 end = new Vector3(wireTarget.x, 0.03f, wireTarget.z);
+            Vector3 mid = (start + end) * 0.5f;
+            float len = Vector3.Distance(start, end);
+            var wire = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wire.name = "WireToGate";
+            Object.DestroyImmediate(wire.GetComponent<Collider>());
+            wire.transform.SetParent(go.transform, true);
+            wire.transform.position = mid;
+            wire.transform.rotation = Quaternion.LookRotation((end - start).normalized, Vector3.up);
+            wire.transform.localScale = new Vector3(0.06f, 0.03f, Mathf.Max(len, 0.2f));
+            var wireR = wire.GetComponent<Renderer>();
+            wireR.sharedMaterial = matRed;
+            wireR.shadowCastingMode = ShadowCastingMode.Off;
+
+            var ind = NewLight("StationLight", LightType.Point, go.transform, new Color(1f, 0.25f, 0.2f), 1.8f);
+            ind.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            ind.range = 3.2f;
+            ind.shadows = LightShadows.None;
+
+            go.AddComponent<Tiny.Resettable>();
+            var st = go.AddComponent<Tiny.TinyRepairStation>();
+            st.RequiredTool = requiredTool;
+            st.PromptMissing = missingMsg;
+            st.PromptAction = actionMsg;
+            st.DoneMessage = doneMsg;
+            st.LinkedGate = gate;
+            st.StatusLamp = lampR;
+            st.CableSegments = new[] { wireR };
+            st.IndicatorLight = ind;
+            st.MatRed = matRed;
+            st.MatGreen = matGreen;
+            return st;
+        }
+
+        const string BoyGlbPath = "Assets/Tiny/Art/Hero/cartoon_young_boy.glb";
+        const string HeroFbxPath = "Assets/Tiny/Art/Hero/little_dark_ghost_lite.fbx";
+        const string HeroCtrlPath = "Assets/Tiny/Animation/HeroIdle.controller";
+        const string HeroCloakTexPath = "Assets/Tiny/Art/Hero/Textures/Ghost_Cloak_Tex.png";
+        const string HeroHatTexPath = "Assets/Tiny/Art/Hero/Textures/Hat_Tex.png";
+        const string HeroCloakMatPath = "Assets/Tiny/Art/Hero/Materials/Ghost_1.mat";
+        const string HeroHatMatPath = "Assets/Tiny/Art/Hero/Materials/Hat.mat";
+
+        static RuntimeAnimatorController PrepareHeroAssets()
+        {
+            if (AssetImporter.GetAtPath(HeroFbxPath) is ModelImporter mi)
+            {
+                bool dirty = false;
+                var clips = mi.clipAnimations.Length > 0 ? mi.clipAnimations : mi.defaultClipAnimations;
+                foreach (var c in clips)
+                    if (!c.loopTime) { c.loopTime = true; dirty = true; }
+                if (dirty && clips.Length > 0)
+                {
+                    mi.clipAnimations = clips;
+                    mi.SaveAndReimport();
+                }
+            }
+
+            ConfigureHeroMaterial(HeroCloakMatPath, HeroCloakTexPath, new Color(0.72f, 0.68f, 0.65f), 0.15f);
+            ConfigureHeroMaterial(HeroHatMatPath, HeroHatTexPath, new Color(0.92f, 0.96f, 1.0f), 0.25f);
+
+            var ac = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(HeroCtrlPath);
+            var idleClip = AssetDatabase.LoadAllAssetsAtPath(HeroFbxPath).OfType<AnimationClip>()
+                .FirstOrDefault(c => !c.name.StartsWith("__preview"));
+            if (idleClip != null)
+            {
+                if (!AssetDatabase.IsValidFolder("Assets/Tiny/Animation"))
+                    AssetDatabase.CreateFolder("Assets/Tiny", "Animation");
+                bool rebuild = ac == null || ac.animationClips.Length == 0 || ac.animationClips[0] != idleClip;
+                if (rebuild)
+                {
+                    AssetDatabase.DeleteAsset(HeroCtrlPath);
+                    var ctrl = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(HeroCtrlPath);
+                    var sm = ctrl.layers[0].stateMachine;
+                    var s = sm.AddState("Idle");
+                    s.motion = idleClip;
+                    sm.defaultState = s;
+                    EditorUtility.SetDirty(ctrl);
+                    AssetDatabase.SaveAssets();
+                    ac = ctrl;
+                }
+            }
+            return ac;
+        }
+
+        static void ConfigureHeroMaterial(string matPath, string texPath, Color tint, float smoothness)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            var urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (mat == null || urpLit == null) return;
+            if (mat.shader != urpLit) mat.shader = urpLit;
+            mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.SetOverrideTag("RenderType", "Opaque");
+            mat.renderQueue = -1;
+            mat.SetFloat("_Surface", 0f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_ZWrite", 1f);
+            mat.SetFloat("_SrcBlend", 1f);
+            mat.SetFloat("_DstBlend", 0f);
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetColor("_BaseColor", tint);
+            mat.SetColor("_Color", tint);
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex != null)
+            {
+                mat.SetTexture("_BaseMap", tex);
+                mat.SetTexture("_MainTex", tex);
+            }
+            EditorUtility.SetDirty(mat);
+        }
+
+        internal static bool BuildHeroVisual(Transform visualRoot, float targetHeight, Material eyesMat, bool animate = true)
+        {
+            if (BuildBoyHeroVisual(visualRoot, targetHeight, animate)) return true;
+            return BuildGhostHeroVisual(visualRoot, targetHeight * 0.92f, eyesMat);
+        }
+
+        internal static bool BuildBoyHeroVisual(Transform visualRoot, float targetHeight, bool animate)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BoyGlbPath);
+            if (prefab == null) return false;
+
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.name = "CartoonYoungBoy";
+            foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+            var wrapper = new GameObject("HeroModel").transform;
+            model.transform.SetParent(wrapper, false);
+            wrapper.localPosition = Vector3.zero;
+            wrapper.localRotation = Quaternion.identity;
+            wrapper.localScale = Vector3.one;
+
+            // Hide internal mouth / tearline / eye occlusion submeshes to save ~13k tris & draw calls.
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                string n = r.name;
+                if (n.Contains("Teeth") || n.Contains("Tongue") || n.Contains("EyeOcclusion") || n.Contains("TearLine"))
+                {
+                    r.enabled = false;
+                    continue;
+                }
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+                // Darken hidden inner leg skin slot using a saved asset material so bends never show skin.
+                if (n == "CC_Base_Body" && r.sharedMaterials.Length > 3)
+                {
+                    var mats = r.sharedMaterials;
+                    mats[3] = Mat("BoyLegInner", new Color(0.11f, 0.16f, 0.25f), 0.1f);
+                    r.sharedMaterials = mats;
+                }
+            }
+
+            // Compute exact vertical bounds (prefer Toon_Sneakers_B .. MaleHair if available, else all enabled).
+            var b = WorldBounds(model);
+            float scale = targetHeight / Mathf.Max(b.size.y, 1e-4f);
+            wrapper.localScale = Vector3.one * scale;
+            b = WorldBounds(model);
+            wrapper.position += new Vector3(-b.center.x, -b.min.y, -b.center.z);
+            wrapper.SetParent(visualRoot, false);
+
+            var anim = wrapper.gameObject.AddComponent<Tiny.TinyBoyAnimator>();
+            anim.CaptureAndLowerArms(model.transform, animate);
+            return true;
+        }
+
+        internal static bool BuildGhostHeroVisual(Transform visualRoot, float targetHeight, Material eyesMat)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
+            if (prefab == null) return false;
+
+            var ac = PrepareHeroAssets();
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.name = "DarkLittleGhost";
+            foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+            var wrapper = new GameObject("HeroModel").transform;
+            model.transform.SetParent(wrapper, false);
+            wrapper.localPosition = Vector3.zero;
+            wrapper.localRotation = Quaternion.identity;
+            wrapper.localScale = Vector3.one;
+
+            if (ac != null)
+            {
+                var anim = model.GetComponentInChildren<Animator>();
+                if (anim == null) anim = model.AddComponent<Animator>();
+                anim.runtimeAnimatorController = ac;
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                var clip = ac.animationClips.FirstOrDefault();
+                if (clip != null) clip.SampleAnimation(anim.gameObject, 0f);
+            }
+
+            var cloakMat = AssetDatabase.LoadAssetAtPath<Material>(HeroCloakMatPath);
+            var hatMat = AssetDatabase.LoadAssetAtPath<Material>(HeroHatMatPath);
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+                var m = r.name.IndexOf("Hat", System.StringComparison.OrdinalIgnoreCase) >= 0 ? hatMat : cloakMat;
+                if (m != null) r.sharedMaterial = m;
+            }
+
+            var b = WorldBounds(model);
+            float scale = targetHeight / Mathf.Max(b.size.y, 1e-4f);
+            wrapper.localScale = Vector3.one * scale;
+            b = WorldBounds(model);
+            wrapper.position += new Vector3(-b.center.x, -b.min.y, -b.center.z);
+            wrapper.SetParent(visualRoot, false);
+
+            // Attach two bright glowing eyes under the front (+Z) witch-hat brim, parented to head bone so they bob on idle.
+            Transform headBone = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "joint5")
+                                 ?? model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "joint4")
+                                 ?? wrapper;
             foreach (float side in new[] { -1f, 1f })
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 eye.name = side < 0 ? "EyeL" : "EyeR";
                 Object.DestroyImmediate(eye.GetComponent<Collider>());
-                eye.transform.SetParent(visual, false);
-                eye.transform.localPosition = new Vector3(side * 0.1f, 0.7f, 0.22f);
-                eye.transform.localScale = Vector3.one * 0.085f;
-                eye.GetComponent<Renderer>().sharedMaterial = _eyes;
+                eye.GetComponent<Renderer>().sharedMaterial = eyesMat ?? _eyes;
+                eye.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                eye.GetComponent<Renderer>().receiveShadows = false;
+                // Position in visualRoot space (+Z is ghost's front face), then reparent to headBone keeping world transform.
+                Vector3 localPos = new Vector3(side * 0.052f * targetHeight, 0.675f * targetHeight, 0.104f * targetHeight);
+                Vector3 localScale = new Vector3(0.044f, 0.058f, 0.018f) * targetHeight;
+                eye.transform.SetParent(visualRoot, false);
+                eye.transform.localPosition = localPos;
+                eye.transform.localRotation = Quaternion.identity;
+                eye.transform.localScale = localScale;
+                eye.transform.SetParent(headBone, true);
             }
-
-            // A faint glow so the hero never vanishes in the dark.
-            var glow = NewLight("HeroGlow", LightType.Point, root.transform, new Color(0.9f, 0.85f, 0.7f), 0.6f);
-            glow.transform.localPosition = new Vector3(0f, 0.8f, -0.8f);
-            glow.range = 2.2f;
-
-            var p = root.AddComponent<Tiny.TinyPlayer>();
-            p.Visual = visual;
-            return p;
+            return true;
         }
 
         // Floor button at x≈32.6 + a bare bulb hanging over 31.6..35.6. Step on it: light, then it dies.
@@ -502,6 +937,40 @@ namespace Tiny.EditorTools
             text.alignment = TextAnchor.MiddleCenter;
             text.color = new Color(0.85f, 0.82f, 0.75f);
             text.supportRichText = true;
+
+            // Minimalist top-left equipped-tool badge + status prompt (no extra Canvas).
+            var hud = canvasGo.AddComponent<Tiny.TinyToolHud>();
+
+            var badgeGo = new GameObject("ToolBadge", typeof(RectTransform), typeof(Text));
+            badgeGo.transform.SetParent(canvasGo.transform, false);
+            var brt = badgeGo.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0f, 1f); brt.anchorMax = new Vector2(0f, 1f);
+            brt.pivot = new Vector2(0f, 1f);
+            brt.anchoredPosition = new Vector2(46f, -34f);
+            brt.sizeDelta = new Vector2(900f, 54f);
+            var bTxt = badgeGo.GetComponent<Text>();
+            bTxt.font = text.font;
+            bTxt.fontSize = 24;
+            bTxt.alignment = TextAnchor.UpperLeft;
+            bTxt.color = new Color(1f, 0.85f, 0.45f, 0.92f);
+            bTxt.raycastTarget = false;
+            hud.ToolBadgeText = bTxt;
+
+            var msgGo = new GameObject("ToolStatus", typeof(RectTransform), typeof(Text));
+            msgGo.transform.SetParent(canvasGo.transform, false);
+            var mrt = msgGo.GetComponent<RectTransform>();
+            mrt.anchorMin = new Vector2(0.5f, 1f); mrt.anchorMax = new Vector2(0.5f, 1f);
+            mrt.pivot = new Vector2(0.5f, 1f);
+            mrt.anchoredPosition = new Vector2(0f, -44f);
+            mrt.sizeDelta = new Vector2(1200f, 64f);
+            var mTxt = msgGo.GetComponent<Text>();
+            mTxt.font = text.font;
+            mTxt.fontSize = 28;
+            mTxt.alignment = TextAnchor.UpperCenter;
+            mTxt.color = new Color(0.95f, 0.94f, 0.9f, 0f);
+            mTxt.raycastTarget = false;
+            hud.StatusText = mTxt;
+
             return (group, text);
         }
 
@@ -675,7 +1144,7 @@ namespace Tiny.EditorTools
             _hero = Mat("Hero", new Color(0.04f, 0.04f, 0.045f), 0.35f);
             _block = Mat("Block", new Color(0.45f, 0.43f, 0.4f), 0.2f);
             _rust = Mat("Rust", new Color(0.45f, 0.24f, 0.12f), 0.3f);
-            _eyes = Mat("Eyes", Color.black, 0.5f, new Color(1f, 0.92f, 0.65f) * 3f);
+            _eyes = Mat("Eyes", new Color(1f, 0.97f, 0.88f), 0.2f, new Color(1f, 0.94f, 0.78f) * 2.5f);
             _glow = Mat("DoorGlow", Color.black, 0f, new Color(1f, 0.85f, 0.6f) * 6f);
             _outside = Mat("Outside", new Color(0.5f, 0.42f, 0.3f), 0f, new Color(1f, 0.82f, 0.55f) * 1.6f);
             _spider = Mat("Spider", new Color(0.06f, 0.045f, 0.035f), 0.3f);

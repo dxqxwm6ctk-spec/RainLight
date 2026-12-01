@@ -13,8 +13,8 @@ namespace Tiny
     {
         public CanvasGroup Group;
         public RectTransform SafeArea;
-        public RectTransform Left, Right, Jump;
-        public Image LeftRing, RightRing, JumpRing;
+        public RectTransform Left, Right, Up, Down, Grab, Jump;
+        public Image LeftRing, RightRing, UpRing, DownRing, GrabRing, JumpRing;
         public float HitScale = 1.35f;               // touch radius / visual radius
         public bool ShowInEditor;                    // preview on a desktop without a touchscreen
 
@@ -29,6 +29,8 @@ namespace Tiny
         {
             TinyInput.ButtonsActive = false;
             TinyInput.ButtonMove = 0f;
+            TinyInput.ButtonDepth = 0f;
+            TinyInput.ButtonGrabHeld = false;
             TinyInput.ButtonJumpPressed = TinyInput.ButtonJumpHeld = false;
         }
 
@@ -42,7 +44,7 @@ namespace Tiny
             _shown = Mathf.MoveTowards(_shown, target, Time.unscaledDeltaTime * 4f);
             Group.alpha = _shown;
 
-            bool left = false, right = false, jumpHeld = false, jumpPressed = false;
+            bool left = false, right = false, up = false, down = false, grabHeld = false, jumpHeld = false, jumpPressed = false;
             if (ts != null && target > 0f)
             {
                 foreach (var t in ts.touches)
@@ -54,24 +56,36 @@ namespace Tiny
                         jumpHeld = true;
                         if (t.press.wasPressedThisFrame) jumpPressed = true;   // a new tap on jump
                     }
-                    else if (Hit(Left, p)) left = true;
-                    else if (Hit(Right, p)) right = true;
+                    else if (Grab != null && Hit(Grab, p)) grabHeld = true;
+                    else
+                    {
+                        if (Hit(Left, p)) left = true;
+                        if (Hit(Right, p)) right = true;
+                        if (Up != null && Hit(Up, p)) up = true;
+                        if (Down != null && Hit(Down, p)) down = true;
+                    }
                 }
             }
             if (jumpHeld && !_jumpWasHeld) jumpPressed = true;               // a thumb slid onto jump
 
             TinyInput.ButtonMove = left == right ? 0f : (left ? -1f : 1f);
+            TinyInput.ButtonDepth = up == down ? 0f : (up ? 1f : -1f);
+            TinyInput.ButtonGrabHeld = grabHeld;
             TinyInput.ButtonJumpPressed = jumpPressed;
             TinyInput.ButtonJumpHeld = jumpHeld;
             _jumpWasHeld = jumpHeld;
 
             Paint(Left, LeftRing, left);
             Paint(Right, RightRing, right);
+            if (Up != null) Paint(Up, UpRing, up);
+            if (Down != null) Paint(Down, DownRing, down);
+            if (Grab != null) Paint(Grab, GrabRing, grabHeld);
             Paint(Jump, JumpRing, jumpHeld);
         }
 
         bool Hit(RectTransform button, Vector2 screen)
         {
+            if (button == null) return false;
             Vector2 c = RectTransformUtility.WorldToScreenPoint(null, button.position);
             float r = button.rect.width * 0.5f * button.lossyScale.x * HitScale;
             return (screen - c).sqrMagnitude <= r * r;

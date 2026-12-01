@@ -197,8 +197,8 @@ namespace Tiny.EditorTools
             sounds.Steps = new[] { L.Clip("step_1"), L.Clip("step_2"), L.Clip("step_3"), L.Clip("step_4") };
             sounds.Jump = L.Clip("jump"); sounds.Land = L.Clip("land");
             sounds.Scrape = L.Clip("scrape_loop");
-            sounds.Rain = L.RecordedClip("rain_loop_rec_b") ?? L.Clip("storm_loop"); sounds.RainVolume = 0.6f;
-            sounds.Drone = L.Clip("wind_loop"); sounds.DroneVolume = 0.4f;
+            sounds.Rain = L.RecordedClip("rain_loop_rec_b") ?? L.Clip("storm_loop"); sounds.RainVolume = 0.28f;
+            sounds.Drone = L.Clip("wind_loop"); sounds.DroneVolume = 0.22f;
             sounds.Death = L.Clip("death"); sounds.EndSwell = L.Clip("end_swell");
             sounds.SplashClip = L.Clip("splash");
             var game = gameGo.AddComponent<Tiny.TinyGame>();
@@ -297,9 +297,9 @@ namespace Tiny.EditorTools
             var m = foam.main;
             m.prewarm = false;
             m.startLifetime = 0.45f; m.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
-            m.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.08f); m.gravityModifier = 1.2f; m.maxParticles = 500;
+            m.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.08f); m.gravityModifier = 1.2f; m.maxParticles = 180;
             m.startColor = new Color(0.78f, 0.84f, 0.95f, 0.55f);
-            var em = foam.emission; em.rateOverTime = 160f;
+            var em = foam.emission; em.rateOverTime = 80f;
             var sh = foam.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.4f, 10f, 0.05f);
             foam.GetComponent<ParticleSystemRenderer>().sharedMaterial = _splash;
 
@@ -317,9 +317,9 @@ namespace Tiny.EditorTools
             var rain = Particles("Rain", fx, new Vector3(camX, 16f, 5f), Quaternion.Euler(90f, 0f, 0f));
             var m = rain.main;
             m.startLifetime = 1.1f; m.startSpeed = new ParticleSystem.MinMaxCurve(19f, 27f);
-            m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.016f); m.maxParticles = 5000;
+            m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.016f); m.maxParticles = 1800;
             m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.76f, 0.9f, 0.1f), new Color(0.75f, 0.8f, 0.92f, 0.22f));
-            var em = rain.emission; em.rateOverTime = 2200f;
+            var em = rain.emission; em.rateOverTime = 1100f;
             var sh = rain.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(44f, 12f, 0.1f);
             var vel = rain.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(-3.5f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0f);
@@ -331,9 +331,9 @@ namespace Tiny.EditorTools
             var splashes = Particles("GroundSplashes", fx, new Vector3(camX, 0.03f, 0f), Quaternion.Euler(-90f, 0f, 0f));
             var sm = splashes.main;
             sm.startLifetime = 0.28f; sm.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3f);
-            sm.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f); sm.gravityModifier = 1.4f; sm.maxParticles = 800;
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f); sm.gravityModifier = 1.4f; sm.maxParticles = 250;
             sm.startColor = new Color(0.75f, 0.8f, 0.92f, 0.3f);
-            var sem = splashes.emission; sem.rateOverTime = 340f;
+            var sem = splashes.emission; sem.rateOverTime = 140f;
             var ssh = splashes.shape; ssh.shapeType = ParticleSystemShapeType.Box; ssh.scale = new Vector3(40f, 8f, 0.01f);
             var sr = splashes.GetComponent<ParticleSystemRenderer>();
             sr.sharedMaterial = _splash;
@@ -380,7 +380,7 @@ namespace Tiny.EditorTools
             {
                 float x = -6f + i * 6.1f + R(-1f, 1f);
                 float z = R(7f, 10f);
-                L.Decor(back[i].id, props, new Vector3(x, 0f, z), back[i].h, R(0f, 360f), maxLength: 2f * (z - 1f));
+                TinyMobileOptimizer.ApplyToHierarchy(L.Decor(back[i].id, props, new Vector3(x, 0f, z), back[i].h, R(0f, 360f), maxLength: 2f * (z - 1f)), 4000, splitByNormal: true, castShadows: false);
             }
 
             // Real grass clumps (Poly Haven), tall as the little one or taller, behind the path
@@ -401,6 +401,7 @@ namespace Tiny.EditorTools
                 if (x > PuddleX0 - 0.6f && x < PuddleX1 + 0.6f) continue;
                 L.Decor(clumps[rng.Next(clumps.Length)], grass, new Vector3(x, 0f, R(-2.6f, -1.6f)), R(0.5f, 0.9f), R(0f, 360f), maxLength: 3f);
             }
+            TinyMobileOptimizer.ApplyToHierarchy(grass.gameObject, 1200, splitByNormal: true, castShadows: false);
         }
 
         static void CreateMaterials()

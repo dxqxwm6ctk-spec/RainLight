@@ -167,6 +167,8 @@ namespace Tiny.EditorTools
         {
             if (!AssetDatabase.IsValidFolder(UiArt)) { if (!AssetDatabase.IsValidFolder("Assets/Tiny/Art")) AssetDatabase.CreateFolder("Assets/Tiny", "Art"); AssetDatabase.CreateFolder("Assets/Tiny/Art", "UI"); }
             string path = $"{UiArt}/{name}.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (existing != null) return existing;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)

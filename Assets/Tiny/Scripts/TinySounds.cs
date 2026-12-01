@@ -26,8 +26,8 @@ namespace Tiny
         public AudioClip SplashClip;
         [Range(0, 1)] public float ChaseVolume = 0.7f;
 
-        [Range(0, 1)] public float RainVolume = 0.35f;
-        [Range(0, 1)] public float DroneVolume = 0.3f;
+        [Range(0, 1)] public float RainVolume = 0.22f;
+        [Range(0, 1)] public float DroneVolume = 0.25f;
 
         // For automated tests: how many times each clip has played.
         public static readonly Dictionary<string, int> PlayCounts = new Dictionary<string, int>();
